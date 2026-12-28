@@ -36,129 +36,19 @@ const guardado = {
   poner(k, v) { try { localStorage.setItem('alas-' + k, v); } catch { /* sin almacenamiento */ } },
 };
 
-/* ---------- 2. Escena: cielo, mar, islas y nubes ---------- */
-let render;
+/* ---------- 2. Escena: el motor gráfico está en graficos.js ---------- */
+let G;
 try {
-  render = new THREE.WebGLRenderer({ canvas: $('mundo'), antialias: true });
+  G = crearGraficos($('mundo'));
 } catch (e) {
-  document.querySelector('#menu header p').textContent = 'Este navegador no puede mostrar gráficos 3D. Activa WebGL o prueba con otro navegador.';
+  document.querySelector('#menu header p').textContent = 'Este navegador no puede mostrar los gráficos 3D del juego. Hace falta WebGL2: actualiza el navegador o prueba con otro.';
+  $('b-volar').disabled = true;
   throw e;
 }
-const escena = new THREE.Scene();
-const HORIZONTE = new THREE.Color(0xffc9a3);
-escena.fog = new THREE.Fog(HORIZONTE, 1500, 6800);
-const camara = new THREE.PerspectiveCamera(62, 1, 2, 14000);
-const SOL = V(-0.55, 0.3, -0.78).normalize();
-escena.add(new THREE.HemisphereLight(0xcdeff0, 0x4a6b5c, 0.75));
-const luz = new THREE.DirectionalLight(0xffe2bd, 0.85);
-luz.position.copy(SOL).add(V(0.2, 0.5, 0.5));
-escena.add(luz);
-
-const cielo = new THREE.Mesh(
-  new THREE.SphereGeometry(9000, 32, 20),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    uniforms: { sol: { value: SOL }, bajo: { value: HORIZONTE } },
-    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 sol,bajo;
-      void main(){ vec3 n=normalize(d); float h=max(n.y,0.);
-        vec3 c=mix(bajo,vec3(.42,.76,.78),smoothstep(0.,.32,h));
-        c=mix(c,vec3(.07,.35,.45),smoothstep(.25,.95,h));
-        float s=max(dot(n,sol),0.);
-        c+=vec3(1.,.55,.25)*pow(s,10.)*.35+vec3(1.,.9,.7)*pow(s,900.)*2.;
-        gl_FragColor=vec4(c,1.); }`,
-  }));
-cielo.renderOrder = -1;
-escena.add(cielo);
-
-const mar = new THREE.Mesh(
-  new THREE.PlaneGeometry(18000, 18000).rotateX(-PI / 2),
-  new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 }, sol: { value: SOL }, bajo: { value: HORIZONTE } },
-    vertexShader: 'varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: `varying vec3 w; uniform float t; uniform vec3 sol,bajo;
-      void main(){ float d=distance(cameraPosition,w); vec2 p=w.xz; float k=1./(1.+d*.0012);
-        float x=cos(p.x*.031+t)+cos((p.x+p.y)*.052-t*1.3)+cos((p.x*.7-p.y)*.11+t*2.);
-        float z=cos(p.y*.037-t*.8)+cos((p.y-p.x)*.061+t*1.1)+cos((p.y*.6+p.x)*.13-t*1.7);
-        vec3 n=normalize(vec3(x*.06*k,1.,z*.06*k)), v=normalize(cameraPosition-w);
-        float f=pow(1.-max(dot(n,v),0.),4.);
-        vec3 c=mix(vec3(.02,.33,.38),vec3(.62,.76,.72),f*.75);
-        c+=vec3(.0,.10,.10)*(x+z)*.12*k;
-        c+=vec3(1.,.75,.45)*pow(max(dot(reflect(-v,n),sol),0.),90.)*.9;
-        gl_FragColor=vec4(mix(c,bajo,smoothstep(1500.,6800.,d)),1.); }`,
-  }));
-escena.add(mar);
-
-// Relieve: varias islas sobre una rejilla de alturas
-const azarFijo = (x, z) => { const s = sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-function ruido(x, z) {
-  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
-  const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return (azarFijo(i, j) * (1 - a) + azarFijo(i + 1, j) * a) * (1 - b) + (azarFijo(i, j + 1) * (1 - a) + azarFijo(i + 1, j + 1) * a) * b;
-}
-const ISLAS = [[-1250, -900, 950, 520], [1300, -1500, 1100, 620], [1700, 900, 750, 330], [-1900, 1100, 900, 430], [150, -2700, 800, 380], [-300, 2900, 900, 360], [-3100, -1900, 900, 500], [3200, -300, 800, 400], [150, -500, 330, 120]];
-function relieve(x, z) {
-  let h = -40;
-  for (const [ix, iz, r, alto] of ISLAS) {
-    const d = hypot(x - ix, z - iz) / r;
-    if (d < 1) h += (1 - d * d) ** 2 * alto * (0.35 + 0.9 * ruido(x / 210, z / 210) + 0.4 * ruido(x / 80 + 9, z / 80));
-  }
-  return h;
-}
-const LADO = 8400, CELDAS = 210, PASO = LADO / CELDAS;
-const alturas = new Float32Array((CELDAS + 1) ** 2);
-{
-  let geo = new THREE.PlaneGeometry(LADO, LADO, CELDAS, CELDAS).rotateX(-PI / 2);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { alturas[i] = relieve(p.getX(i), p.getZ(i)); p.setY(i, alturas[i]); }
-  // Se descartan los triángulos que quedan bajo el agua
-  const viejo = geo.index.array, nuevo = [];
-  for (let i = 0; i < viejo.length; i += 3) {
-    if (max(alturas[viejo[i]], alturas[viejo[i + 1]], alturas[viejo[i + 2]]) > -12) nuevo.push(viejo[i], viejo[i + 1], viejo[i + 2]);
-  }
-  geo.setIndex(nuevo);
-  geo = geo.toNonIndexed();
-  geo.computeVertexNormals();
-  const q = geo.attributes.position, n = geo.attributes.normal, col = new Float32Array(q.count * 3), c = new THREE.Color();
-  for (let i = 0; i < q.count; i += 3) {
-    const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, m = azarFijo(i, 3) * 0.05;
-    if (y < 9) c.setRGB(0.93, 0.82, 0.6);
-    else if (n.getY(i) < 0.72 || y > 260) c.setRGB(0.55, 0.42, 0.37);
-    else c.setRGB(0.22 + y / 1400, 0.48 - y / 1800, 0.27);
-    if (y > 370) c.setRGB(0.95, 0.9, 0.87);
-    c.offsetHSL(0, 0, m - 0.025);
-    for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  escena.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
-}
-function suelo(x, z) {                                    // altura del terreno o del mar
-  const u = (x + LADO / 2) / PASO, v = (z + LADO / 2) / PASO, i = Math.floor(u), j = Math.floor(v);
-  if (i < 0 || j < 0 || i >= CELDAS || j >= CELDAS) return 0;
-  const a = u - i, b = v - j, k = j * (CELDAS + 1) + i, w = k + CELDAS + 1;
-  return max(0, (alturas[k] * (1 - a) + alturas[k + 1] * a) * (1 - b) + (alturas[w] * (1 - a) + alturas[w + 1] * a) * b);
-}
-
-{ // Nubes
-  const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 128;
-  const g = lienzo.getContext('2d');
-  for (let i = 0; i < 26; i++) {
-    const r = azar(14, 32), a = azar(0, 2 * PI), d = azar(0, 30), x = 64 + cos(a) * d, y = 66 + sin(a) * d * 0.6;
-    const m = g.createRadialGradient(x, y, 0, x, y, r);
-    m.addColorStop(0, 'rgba(255,250,244,.32)'); m.addColorStop(1, 'rgba(255,240,228,0)');
-    g.fillStyle = m; g.fillRect(0, 0, 128, 128);
-  }
-  const tex = new THREE.CanvasTexture(lienzo);
-  for (let i = 0; i < 34; i++) {
-    const x = azar(-5000, 5000), z = azar(-5000, 5000), y = azar(620, 1150);
-    for (let k = 0; k < 4; k++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, opacity: azar(0.6, 0.95), rotation: azar(-0.5, 0.5) }));
-      const t = azar(300, 560); s.scale.set(t * 1.6, t * 0.8, 1);
-      s.position.set(x + azar(-300, 300), y + azar(-40, 40), z + azar(-300, 300));
-      escena.add(s);
-    }
-  }
-}
+const { escena, camara, suelo, particula } = G;
+let mapaUsado = true;
+function nuevoMapa() { G.generarMapa(Math.floor(random() * 1e9)); mapaUsado = false; }   // otro archipiélago
+nuevoMapa();
 
 /* ---------- 3. Modelos de los jets (la nariz apunta a -Z) ---------- */
 const ALAS = { // puntos [x, z] del ala derecha
@@ -171,7 +61,7 @@ function placa(puntos, grosor, material) {
   const f = new THREE.Shape(puntos.map(([x, z]) => new THREE.Vector2(x, z)));
   return new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: grosor, bevelEnabled: false }).rotateX(PI / 2), material);
 }
-function fuselaje(secciones, material, lados = 10) {       // secciones: [z, ancho, alto, y]
+function fuselaje(secciones, material, lados = 20) {       // secciones: [z, ancho, alto, y]
   const pos = [], ind = [];
   for (const [z, a, h, y] of secciones) for (let i = 0; i < lados; i++) {
     const t = i / lados * 2 * PI; pos.push(cos(t) * a, y + sin(t) * h, z);
@@ -183,24 +73,34 @@ function fuselaje(secciones, material, lados = 10) {       // secciones: [z, anc
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ind); g.computeVertexNormals();
   return new THREE.Mesh(g, material);
 }
-const matFuego = new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-const matNucleo = new THREE.MeshBasicMaterial({ color: 0xfff1d0, fog: false });
-const matOscuro = new THREE.MeshPhongMaterial({ color: 0x23282b, flatShading: true, side: THREE.DoubleSide });
-const matCabina = new THREE.MeshPhongMaterial({ color: 0x123c46, shininess: 120, specular: 0xffe0b0 });
-const matBlanco = new THREE.MeshPhongMaterial({ color: 0xf4f0e8 });
+// Colores por encima de 1: brillan de verdad en HDR
+const matFuego = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.1, 0.3), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+const matNucleo = new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 2.6, 0.6) });
+const matOscuro = G.piel(0x2c3134, { metalness: 0.9 });
+const matCabina = new THREE.MeshStandardMaterial({ color: G.lineal(0x6d5a35), roughness: 0.07, metalness: 0.95, envMapIntensity: 1.6 });
+const matBlanco = new THREE.MeshStandardMaterial({ color: G.lineal(0xe9e6de), roughness: 0.4 });
+// Cada modelo se construye una vez y después se copia
+const moldes = new Map();
+function copia(clave, construir) {
+  if (!moldes.has(clave)) moldes.set(clave, G.fundir(construir()));
+  const g = G.dinamico(moldes.get(clave).clone()); g.rotation.order = 'YXZ'; g.userData.llamas = g.getObjectByName('llamas'); return g;
+}
+const modeloMisil = color => copia('misil' + color, () => construirMisil(color));
+const modeloJet = tipo => copia(tipo, () => construirJet(tipo));
+const modeloLancha = () => copia('lancha', construirLancha);
 
-function modeloMisil(color = 0xff4b2e, largo = 3.6) {
+function construirMisil(color = 0xff4b2e, largo = 3.6) {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, largo, 8).rotateX(PI / 2), matBlanco));
-  const punta = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 8).rotateX(-PI / 2), new THREE.MeshPhongMaterial({ color }));
+  const punta = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 8).rotateX(-PI / 2), G.piel(color));
   punta.position.z = -largo / 2 - 0.35; g.add(punta);
   for (const r of [0, PI / 2]) { const a = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.6), matOscuro); a.rotation.z = r; a.position.z = largo / 2 - 0.3; g.add(a); }
   return g;
 }
-function modeloJet(t) {
+function construirJet(t) {
   const g = new THREE.Group();
-  const piel = new THREE.MeshPhongMaterial({ color: t.color, flatShading: true, side: THREE.DoubleSide, shininess: 35, specular: 0x55483a });
-  const marca = new THREE.MeshPhongMaterial({ color: t.detalle, flatShading: true, side: THREE.DoubleSide });
+  const piel = G.piel(t.color);
+  const marca = G.piel(t.detalle);
   g.add(fuselaje([[-10, 0.04, 0.04, -0.1], [-8.4, 0.5, 0.42, -0.05], [-5.6, 0.95, 0.85, 0.05], [-2.5, 1.2, 1.1, 0.1], [2, 1.65, 1.05, 0], [5.4, 1.5, 0.95, 0], [6.6, 1.25, 0.8, 0]], piel));
   const punta = fuselaje([[-10.05, 0.04, 0.04, -0.1], [-8.4, 0.52, 0.44, -0.05], [-8, 0.6, 0.52, -0.03]], marca); g.add(punta);
   const cabina = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), matCabina);
@@ -214,7 +114,7 @@ function modeloJet(t) {
     const toma = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 4.6), piel); toma.position.set(1.45 * s, -0.25, -0.4); g.add(toma);
     const boca = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.1), matOscuro); boca.position.set(1.45 * s, -0.25, -2.72); g.add(boca);
     if (t.ala === 'delta') g.add(placa([[0.8, -5.2], [2.7, -3.6], [2.6, -3], [0.8, -3.2]].map(([x, z]) => [x * s, z]), 0.14, piel));
-    for (const x of [3.2, 4.9]) { const m = modeloMisil(); m.position.set(x * s, -0.6, 2.3); g.add(m); }
+    for (const x of [3.2, 4.9]) { const m = construirMisil(); m.position.set(x * s, -0.6, 2.3); g.add(m); }
   }
   for (const s of t.colas === 2 ? [-1, 1] : [0]) {
     const pts = [[0.4, 3.4], [3.6, 6.4], [3.6, 7.6], [0.4, 6.8]];
@@ -228,62 +128,30 @@ function modeloJet(t) {
     const disco = new THREE.Mesh(new THREE.CircleGeometry(r * 0.75, 12), matNucleo); disco.position.set(x, 0, 7.3); g.add(disco);
     const llama = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, 5, 12, 1, true).rotateX(PI / 2).translate(0, 0, 2.5), matFuego); llama.position.set(x, 0, 7.3); llamas.add(llama);
   }
-  g.add(llamas); g.userData.llamas = llamas;
-  g.rotation.order = 'YXZ';
+  llamas.name = 'llamas'; g.add(llamas);
   return g;
 }
-function modeloLancha() {
+function construirLancha() {
   const g = new THREE.Group();
-  const gris = new THREE.MeshPhongMaterial({ color: 0x59636a, flatShading: true, side: THREE.DoubleSide }), rojo = new THREE.MeshPhongMaterial({ color: 0xc83a24, flatShading: true });
+  const gris = G.piel(0x7a868d), rojo = G.piel(0xc83a24);
   const casco = fuselaje([[-26, 0.3, 1, 5], [-14, 4.5, 5, 2.5], [6, 6, 5.5, 1.5], [22, 5.4, 5, 1.5], [22.1, 0.1, 0.1, 1.5]], gris, 8); g.add(casco);
   const caja = (a, b, c, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); o.position.set(0, y, z); g.add(o); };
   caja(8, 6, 14, 9, 4, gris); caja(6, 4, 7, 14, 2, rojo); caja(0.6, 12, 0.6, 21, 4, matOscuro); caja(5, 1, 1, 24, 4, matOscuro); caja(3, 3, 4, 8, -11, rojo); caja(0.7, 0.7, 9, 9, -16, matOscuro);
-  g.rotation.order = 'YXZ';
   return g;
 }
 
-/* ---------- 4. Partículas: fuego, humo y estelas ---------- */
-const NP = 3500, part = Array.from({ length: NP }, () => ({ vida: 0 }));
-const pPos = new Float32Array(NP * 3), pCol = new Float32Array(NP * 4), pTam = new Float32Array(NP * 2);
-let pSig = 0;
-const geoPart = new THREE.BufferGeometry();
-geoPart.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-geoPart.setAttribute('col', new THREE.BufferAttribute(pCol, 4));
-geoPart.setAttribute('tam', new THREE.BufferAttribute(pTam, 2));
-const matPart = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  uniforms: { alto: { value: 800 } },
-  vertexShader: `attribute vec4 col; attribute vec2 tam; uniform float alto; varying vec4 c; varying float luz;
-    void main(){ c=col; luz=tam.y; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(tam.x*alto/max(-p.z,1.),alto*.6); }`,
-  fragmentShader: `varying vec4 c; varying float luz;
-    void main(){ float r=length(gl_PointCoord-.5)*2.; float a=c.a*(1.-smoothstep(.25,1.,r)); if(a<.004) discard; gl_FragColor=vec4(c.rgb*a,a*(1.-luz)); }`,
-});
-const puntos = new THREE.Points(geoPart, matPart); puntos.frustumCulled = false; escena.add(puntos);
-function particula(pos, vel, vida, t0, t1, r, g, b, alfa, brillo) {
-  const p = part[pSig]; pSig = (pSig + 1) % NP;
-  p.x = pos.x; p.y = pos.y; p.z = pos.z; p.vx = vel.x; p.vy = vel.y; p.vz = vel.z;
-  p.vida = p.total = vida; p.t0 = t0; p.t1 = t1; p.r = r; p.g = g; p.b = b; p.alfa = alfa; p.brillo = brillo;
-}
-function moverParticulas(dt) {
-  const roce = Math.exp(-1.4 * dt);
-  for (let i = 0; i < NP; i++) {
-    const p = part[i];
-    if (p.vida <= 0) { pCol[i * 4 + 3] = 0; pTam[i * 2] = 0; continue; }
-    p.vida -= dt; const k = max(0, p.vida / p.total);
-    p.vx *= roce; p.vy *= roce; p.vz *= roce; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    pPos[i * 3] = p.x; pPos[i * 3 + 1] = p.y; pPos[i * 3 + 2] = p.z;
-    pCol[i * 4] = p.r; pCol[i * 4 + 1] = p.g; pCol[i * 4 + 2] = p.b; pCol[i * 4 + 3] = p.alfa * k;
-    pTam[i * 2] = p.t1 + (p.t0 - p.t1) * k; pTam[i * 2 + 1] = p.brillo;
-  }
-  for (const a of ['position', 'col', 'tam']) geoPart.attributes[a].needsUpdate = true;
-}
+/* ---------- 4. Explosiones (las partículas viven en la GPU, ver graficos.js) ---------- */
 const disperso = f => V(azar(-1, 1), azar(-1, 1), azar(-1, 1)).normalize().multiplyScalar(f * random());
 const CERO = V();
 function explosion(pos, t = 1) {
-  particula(pos, CERO, 0.25, 130 * t, 60 * t, 1, 0.9, 0.7, 1, 1);
-  for (let i = 0; i < 34 * t; i++) particula(pos, disperso(130 * t), azar(0.4, 1), 16 * t, 34 * t, 1, azar(0.3, 0.65), 0.12, 0.9, 1);
-  for (let i = 0; i < 20 * t; i++) particula(pos, disperso(75 * t), azar(1.4, 2.8), 14 * t, 55 * t, 0.2, 0.17, 0.17, 0.6, 0);
-  for (let i = 0; i < 16 * t; i++) particula(pos, disperso(330 * t), azar(0.6, 1.3), 5, 2, 1, 0.8, 0.4, 1, 1);
+  // Último número de particula(): 0 humo, 1 fuego, 2 chispa
+  particula(pos, CERO, 0.22, 120 * t, 70 * t, 1, 0.9, 0.7, 1, 1);
+  for (let i = 0; i < 90 * t; i++) particula(pos, disperso(150 * t), azar(0.35, 1.1), 9 * t, 30 * t, 1, azar(0.45, 0.75), 0.25, 0.6, 1);
+  for (let i = 0; i < 110 * t; i++) particula(pos, disperso(105 * t), azar(1.6, 4.2), 10 * t, 48 * t, 0.3, 0.27, 0.26, 0.5, 0);
+  for (let i = 0; i < 160 * t; i++) particula(pos, disperso(420 * t), azar(0.6, 2), 1.6, 0.5, 1, 0.8, 0.45, 1, 2);
+  for (let k = 0; k < 7 * t; k++) {                        // restos que caen dejando humo
+    const v = disperso(260 * t); for (let i = 0; i < 9; i++) particula(pos, v.clone().multiplyScalar(1 - i * 0.07), azar(1, 2), 4, 13, 0.32, 0.28, 0.26, 0.55, 0);
+  }
   const d = pos.distanceTo(camara.position);
   sonido.explosion(limitar(1.2 - d / 1500, 0.08, 1) * min(1, t));
   if (!calma) temblor = max(temblor, limitar(1 - d / 500, 0, 1) * t);
@@ -436,9 +304,9 @@ function girarHacia(j, objetivo, vel, dt) {
 }
 
 const MAX_BALAS = 500;
-const mallaBalas = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.55, 15), new THREE.MeshBasicMaterial({ fog: false }), MAX_BALAS);
+const mallaBalas = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.55, 15), new THREE.MeshBasicMaterial(), MAX_BALAS);
 mallaBalas.frustumCulled = false; escena.add(mallaBalas);
-const colorBala = [new THREE.Color(0xfff0a8), new THREE.Color(0xff6a4a)];
+const colorBala = [new THREE.Color(9, 6, 2), new THREE.Color(9, 1.6, 0.7)];
 for (let i = 0; i < MAX_BALAS; i++) mallaBalas.setColorAt(i, colorBala[0]);
 mallaBalas.count = 0;                                      // después de reservar los colores
 function disparar(origen, dir, bando, dano, error = 0) {
@@ -622,10 +490,11 @@ function limpiar() {
   for (const e of enemigos) escena.remove(e.malla);
   for (const m of cohetes) escena.remove(m.malla);
   if (jugador) escena.remove(jugador.malla);
-  enemigos = []; balas = []; cohetes = []; bengalas = []; jugador = null; for (const p of part) p.vida = 0;
+  enemigos = []; balas = []; cohetes = []; bengalas = []; jugador = null; G.limpiarParticulas();
 }
 function empezar() {
   limpiar(); soltarTodo(); sonido.iniciar(); raton.activo = false;
+  if (mapaUsado) nuevoMapa(); mapaUsado = true; G.corte();
   const t = JETS[estado.jet]; escenaMenu.visible = false;
   jugador = crearJet(t, V(0, 380, 1700), 0, 0);
   Object.assign(estado, { fase: 'juego', ola: 0, puntos: 0, derribos: 0, disparos: 0, aciertos: 0, racha: 0, ultimo: -99, misiles: t.misiles, cohetes: t.cohetes, bengalas: 5, calor: 0, sobrecalor: false, turbo: 1, blanco: null, fijado: 0, reMisil: 0, reCohete: 0, reBengala: 0, inmune: 0, golpe: 0, tregua: 0, siguiente: 0.8 });
@@ -798,6 +667,10 @@ function elegirNivel(k) { estado.nivel = k; guardado.poner('nivel', k); marcar('
 opciones('jets', 'j', elegirJet); opciones('niveles', 'n', elegirNivel); elegirJet(estado.jet); elegirNivel(estado.nivel);
 $('invertir').checked = guardado.leer('invertir', '0') === '1';
 $('invertir').addEventListener('change', e => guardado.poner('invertir', e.target.checked ? '1' : '0'));
+const modoG = guardado.leer('graficos', 'auto'); $('graficos').value = ['auto', 'baja', 'media', 'alta'].includes(modoG) ? modoG : 'auto'; G.calidad($('graficos').value);
+$('graficos').addEventListener('change', e => { guardado.poner('graficos', e.target.value); G.calidad(e.target.value); });
+$('desenfoque').checked = guardado.leer('desenfoque', calma ? '0' : '1') === '1'; G.ajustes.desenfoque = $('desenfoque').checked;
+$('desenfoque').addEventListener('change', e => { guardado.poner('desenfoque', e.target.checked ? '1' : '0'); G.ajustes.desenfoque = e.target.checked; });
 const record = () => Number(guardado.leer('record', 0)) || 0;
 function verRecord() { $('record').textContent = record() ? 'Tu récord: ' + record().toLocaleString('es') : ''; }
 function ventana(titulo, datos, controles, si, no, alSi, alNo) {
@@ -810,7 +683,7 @@ function callar() { sonido.motor(0, 0); sonido.fijado(false); }
 let fasePrevia = 'juego';
 function pausar() { fasePrevia = estado.fase; estado.fase = 'pausa'; soltarTodo(); callar(); ventana('Pausa', null, true, 'Seguir', 'Salir al menú', reanudar, irAlMenu); }
 function reanudar() { estado.fase = fasePrevia; $('ventana').hidden = true; document.activeElement?.blur(); sonido.iniciar(); }
-function irAlMenu() { limpiar(); callar(); estado.fase = 'menu'; mallaBalas.count = 0; escenaMenu.visible = true; $('ventana').hidden = true; $('dano').style.opacity = 0; document.body.classList.add('en-menu'); verRecord(); camara.fov = 62; camara.updateProjectionMatrix(); $('b-volar').focus(); }
+function irAlMenu() { limpiar(); if (mapaUsado) nuevoMapa(); G.corte(); callar(); estado.fase = 'menu'; mallaBalas.count = 0; escenaMenu.visible = true; $('ventana').hidden = true; $('dano').style.opacity = 0; document.body.classList.add('en-menu'); verRecord(); camara.fov = 62; camara.updateProjectionMatrix(); $('b-volar').focus(); }
 function terminar() {
   estado.fase = 'fin'; callar(); const nuevo = estado.puntos > record(); if (nuevo) guardado.poner('record', estado.puntos);
   const pct = estado.disparos ? Math.round(estado.aciertos / estado.disparos * 100) : 0;
@@ -824,8 +697,8 @@ verRecord();
 /* ---------- 12. Bucle principal ---------- */
 function ajustar() {
   W = innerWidth; H = innerHeight; const r = min(devicePixelRatio || 1, 2);
-  render.setPixelRatio(min(r, 1.75)); render.setSize(W, H, false); camara.aspect = W / H; camara.updateProjectionMatrix();
-  lienzo.width = W * r; lienzo.height = H * r; g2.setTransform(r, 0, 0, r, 0, 0); matPart.uniforms.alto.value = render.domElement.height * 0.85;
+  G.ajustar(W, H);
+  lienzo.width = W * r; lienzo.height = H * r; g2.setTransform(r, 0, 0, r, 0, 0);
 }
 addEventListener('resize', ajustar); ajustar();
 function camaraMenu() {
@@ -834,19 +707,18 @@ function camaraMenu() {
   // El jet queda en la parte alta, por encima del panel
   const lejos = W < 640 ? 46 : 32; camara.position.set(0, 424, 1700 + lejos); camara.up.set(0, 1, 0); camara.lookAt(W < 900 ? 0 : -6, 420 - lejos * (W < 640 ? 0.16 : 0.13), 1700);
 }
-function cuadro(dt) {
-  mar.material.uniforms.t.value += dt;
+function simular(dt) {
   if (estado.fase === 'menu') { reloj += dt; camaraMenu(); }
   else if (jugando()) { const n = Math.ceil(dt / 0.02); for (let i = 0; i < n && jugando(); i++) actualizar(dt / n); moverCamara(dt); }
-  if (estado.fase !== 'pausa') moverParticulas(dt);
-  cielo.position.copy(camara.position); mar.position.set(camara.position.x, 0, camara.position.z);
-  camara.updateMatrixWorld(); render.render(escena, camara);
+}
+function cuadro(dt) {
+  simular(dt); G.dibujar(estado.fase === 'pausa' ? 0 : dt, dt);
   if (jugador) dibujarHUD();
 }
 let antes = performance.now();
-function bucle(t) { const dt = limitar((t - antes) / 1000, 0, 0.05); antes = t; cuadro(dt); requestAnimationFrame(bucle); }
+function bucle(t) { const real = (t - antes) / 1000, dt = limitar(real, 0, 0.05); antes = t; G.vigilar(real); cuadro(dt); requestAnimationFrame(bucle); }
 requestAnimationFrame(bucle);
 
 // Acceso desde la consola del navegador para probar cosas
-window.juego = { estado, cuadro, get jugador() { return jugador; }, get enemigos() { return enemigos; }, get cohetes() { return cohetes; }, herirEnemigo, herirJugador };
+window.juego = { estado, cuadro, simular, G, get jugador() { return jugador; }, get enemigos() { return enemigos; }, get cohetes() { return cohetes; }, herirEnemigo, herirJugador };
 }

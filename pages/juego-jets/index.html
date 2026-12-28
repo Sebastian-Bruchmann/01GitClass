@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alas de acero</title>
-<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas con cañón, misiles guiados, cohetes y bengalas, sobre un archipiélago al atardecer. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
+<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas con cañón, misiles guiados, cohetes y bengalas, sobre un archipiélago distinto en cada partida, con cielo de atardecer y nubes volumétricas. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -68,6 +68,10 @@
     </div>
     <div class="fila menor">
       <label><input type="checkbox" id="invertir"> Invertir subir y bajar</label>
+      <label><input type="checkbox" id="desenfoque"> Desenfoque de movimiento</label>
+      <label>Gráficos
+        <select id="graficos"><option value="auto">Automáticos</option><option value="baja">Bajos</option><option value="media">Medios</option><option value="alta">Altos</option></select>
+      </label>
       <button id="b-ayuda" class="enlace">Ver controles</button>
       <span id="record"></span>
     </div>
@@ -99,6 +103,7 @@
 </div>
 
 <script src="lib/three.min.js"></script>
+<script src="graficos.js"></script>
 <script src="juego.js"></script>
 </body>
 </html>
