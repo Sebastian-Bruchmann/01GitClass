@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alas de acero</title>
-<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas a cañonazos, con misiles, cohetes y bengalas opcionales, sobre un archipiélago distinto en cada partida, con cielo de atardecer y nubes volumétricas. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
+<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas a cañonazos, con misiles, cohetes y bengalas opcionales, en un mundo abierto con ciudades, rascacielos, ríos, montañas y mar, con física de vuelo y nubes volumétricas. Tiene vuelo libre sin enemigos. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -13,6 +13,7 @@
 <canvas id="mundo" aria-label="Combate aéreo en 3D"></canvas>
 <canvas id="marcas" aria-hidden="true"></canvas>
 <div id="dano" aria-hidden="true"></div>
+<div id="negro" aria-hidden="true"></div>
 
 <!-- Información durante el combate -->
 <div id="hud">
@@ -26,6 +27,7 @@
     <div class="barra"><span>Turbo</span><i><u id="h-turbo"></u></i></div>
     <p><b id="h-vel">0</b> km/h</p>
     <p><b id="h-alt">0</b> m de alto</p>
+    <p><b id="h-g">1</b> G</p>
   </div>
   <div class="armas">
     <div class="barra" id="a-canon"><span>Cañón</span><i><u id="h-calor"></u></i></div>
@@ -54,7 +56,7 @@
 <main id="menu">
   <header>
     <h1>Alas de acero</h1>
-    <p>Derriba cada oleada de cazas antes de que te derriben a ti.</p>
+    <p>Combate a cañonazos sobre una ciudad en un mundo sin bordes.</p>
   </header>
   <section class="panel">
     <div id="jets" role="radiogroup" aria-label="Elige tu jet"></div>
@@ -63,6 +65,7 @@
         <button role="radio" data-n="facil">Fácil</button>
         <button role="radio" data-n="normal">Normal</button>
         <button role="radio" data-n="dificil">Difícil</button>
+        <button role="radio" data-n="libre">Vuelo libre</button>
       </div>
       <button id="b-volar" class="principal">Despegar</button>
     </div>

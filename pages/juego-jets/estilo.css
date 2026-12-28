@@ -53,7 +53,7 @@ body:not(.en-menu) #menu { display: none; }
 #jets .dato u { display: block; height: 100%; background: currentColor; }
 .fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
 #niveles { display: flex; background: var(--mar); border-radius: 4px; }
-#niveles button { background: none; }
+#niveles button { background: none; padding: 0 14px; }
 #niveles button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
 .menor { margin-top: 8px; font-size: 15px; justify-content: flex-start; gap: 6px 24px; }
 .menor label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
@@ -88,6 +88,7 @@ body:not(.en-menu) #menu { display: none; }
 }
 #mensaje.ver { opacity: 1; }
 #dano { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 140px 40px var(--rojo); }
+#negro { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, transparent 12%, #000 62%); }
 #b-pausa { position: fixed; top: 14px; right: 16px; background: #04202799; }
 
 /* Combate solo con cañones */
