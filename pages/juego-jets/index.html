@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alas de acero</title>
-<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas con cañón, misiles guiados, cohetes y bengalas, sobre un archipiélago distinto en cada partida, con cielo de atardecer y nubes volumétricas. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
+<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas a cañonazos, con misiles, cohetes y bengalas opcionales, sobre un archipiélago distinto en cada partida, con cielo de atardecer y nubes volumétricas. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -29,9 +29,9 @@
   </div>
   <div class="armas">
     <div class="barra" id="a-canon"><span>Cañón</span><i><u id="h-calor"></u></i></div>
-    <p id="a-misil">Misiles <b id="h-misiles">0</b></p>
-    <p id="a-cohete">Cohetes <b id="h-cohetes">0</b></p>
-    <p id="a-bengala">Bengalas <b id="h-bengalas">0</b></p>
+    <p class="extra" id="a-misil">Misiles <b id="h-misiles">0</b></p>
+    <p class="extra" id="a-cohete">Cohetes <b id="h-cohetes">0</b></p>
+    <p class="extra" id="a-bengala">Bengalas <b id="h-bengalas">0</b></p>
   </div>
   <div id="alerta" role="status"></div>
   <div id="mensaje" role="status"></div>
@@ -42,9 +42,9 @@
   <div id="palanca"><i></i></div>
   <div class="botones">
     <button data-t="turbo">Turbo</button>
-    <button data-t="bengala">Bengala</button>
-    <button data-t="cohete">Cohete</button>
-    <button data-t="misil">Misil</button>
+    <button class="extra" data-t="bengala">Bengala</button>
+    <button class="extra" data-t="cohete">Cohete</button>
+    <button class="extra" data-t="misil">Misil</button>
     <button data-t="canon" class="grande">Fuego</button>
   </div>
 </div>
@@ -67,6 +67,7 @@
       <button id="b-volar" class="principal">Despegar</button>
     </div>
     <div class="fila menor">
+      <label><input type="checkbox" id="extras"> Misiles y cohetes</label>
       <label><input type="checkbox" id="invertir"> Invertir subir y bajar</label>
       <label><input type="checkbox" id="desenfoque"> Desenfoque de movimiento</label>
       <label>Gráficos
@@ -86,9 +87,9 @@
     <dl id="v-controles">
       <dt>Ratón, WASD o flechas</dt><dd>Dirigir el jet</dd>
       <dt>Clic izquierdo o espacio</dt><dd>Cañón</dd>
-      <dt>Clic derecho o E</dt><dd>Misil guiado (espera a «Fijado»)</dd>
-      <dt>R</dt><dd>Cohetes, ideales contra lanchas</dd>
-      <dt>F</dt><dd>Bengalas para engañar misiles</dd>
+      <dt class="extra">Clic derecho o E</dt><dd class="extra">Misil guiado (espera a «Fijado»)</dd>
+      <dt class="extra">R</dt><dd class="extra">Cohetes, ideales contra lanchas</dd>
+      <dt class="extra">F</dt><dd class="extra">Bengalas para engañar misiles</dd>
       <dt>Mayúsculas</dt><dd>Turbo</dd>
       <dt>Q</dt><dd>Frenar</dd>
       <dt>T</dt><dd>Cambiar de blanco</dd>

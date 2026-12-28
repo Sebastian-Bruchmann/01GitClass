@@ -8,21 +8,21 @@
 
 /* ---------- 1. Ajustes: cambia estos números para modificar el juego ---------- */
 const JETS = {
-  halcon: { nombre: 'Halcón', texto: 'Equilibrado para todo', vel: 165, giro: 1.0, vida: 100, misiles: 6, cohetes: 16, color: 0xdfe5e6, detalle: 0x1b7f8c, ala: 'trapecio', colas: 2 },
-  cobra: { nombre: 'Cobra', texto: 'Rápido y muy ágil', vel: 190, giro: 1.25, vida: 75, misiles: 4, cohetes: 12, color: 0xf0c541, detalle: 0x20302f, ala: 'delta', colas: 1 },
-  trueno: { nombre: 'Trueno', texto: 'Pesado y bien armado', vel: 145, giro: 0.82, vida: 145, misiles: 9, cohetes: 28, color: 0x7e8f6a, detalle: 0xe8e2cf, ala: 'recta', colas: 2 },
+  halcon: { nombre: 'Halcón', texto: 'Equilibrado para todo', canon: 1, vel: 165, giro: 1.0, vida: 100, misiles: 6, cohetes: 16, color: 0xdfe5e6, detalle: 0x1b7f8c, ala: 'trapecio', colas: 2 },
+  cobra: { nombre: 'Cobra', texto: 'Rápido y muy ágil', canon: 0.85, vel: 190, giro: 1.25, vida: 75, misiles: 4, cohetes: 12, color: 0xf0c541, detalle: 0x20302f, ala: 'delta', colas: 1 },
+  trueno: { nombre: 'Trueno', texto: 'Pesado y bien armado', canon: 1.35, vel: 145, giro: 0.82, vida: 145, misiles: 9, cohetes: 28, color: 0x7e8f6a, detalle: 0xe8e2cf, ala: 'recta', colas: 2 },
 };
 const ENEMIGOS = {
-  caza: { nombre: 'Caza', vida: 45, vel: 135, giro: 0.6, puntos: 100, color: 0x4a4d57, detalle: 0xff4b2e, ala: 'flecha', colas: 2 },
-  interceptor: { nombre: 'Interceptor', vida: 35, vel: 180, giro: 0.72, puntos: 150, color: 0x9c2f22, detalle: 0x2a2020, ala: 'delta', colas: 1 },
-  as: { nombre: 'As enemigo', vida: 190, vel: 185, giro: 0.95, puntos: 600, color: 0x17181d, detalle: 0xff4b2e, ala: 'trapecio', colas: 2 },
+  caza: { nombre: 'Caza', vida: 45, vel: 135, giro: 0.6, pericia: 0.5, puntos: 100, color: 0x4a4d57, detalle: 0xff4b2e, ala: 'flecha', colas: 2 },
+  interceptor: { nombre: 'Interceptor', vida: 35, vel: 160, giro: 0.7, pericia: 0.9, puntos: 150, color: 0x9c2f22, detalle: 0x2a2020, ala: 'delta', colas: 1 },
+  as: { nombre: 'As enemigo', vida: 190, vel: 165, giro: 0.85, pericia: 1.5, puntos: 600, color: 0x17181d, detalle: 0xff4b2e, ala: 'trapecio', colas: 2 },
 };
 const NIVELES = {
-  facil: { dano: 0.5, punteria: 0.055, misil: 20, puntos: 0.7 },
-  normal: { dano: 0.8, punteria: 0.04, misil: 13, puntos: 1 },
-  dificil: { dano: 1.5, punteria: 0.02, misil: 8, puntos: 1.5 },
+  facil: { dano: 0.55, punteria: 0.03, atacantes: 1, misil: 20, puntos: 0.7 },
+  normal: { dano: 0.9, punteria: 0.02, atacantes: 2, misil: 13, puntos: 1 },
+  dificil: { dano: 1.5, punteria: 0.012, atacantes: 3, misil: 8, puntos: 1.5 },
 };
-const VEL_BALA = 900, ZONA = 3000, ALCANCE_FIJADO = 1600;
+const VEL_BALA = 1000, CAIDA_BALA = 14, GRAVEDAD = 14, ZONA = 3000, ALCANCE_FIJADO = 1600;
 
 const $ = id => document.getElementById(id);
 const { sin, cos, PI, max, min, abs, random, hypot } = Math;
@@ -273,10 +273,10 @@ function leerPalanca() {
 }
 
 /* ---------- 7. Vuelo y armas ---------- */
-const estado = { fase: 'menu', jet: guardado.leer('jet', 'halcon'), nivel: guardado.leer('nivel', 'normal') };
+const estado = { extras: guardado.leer('extras', '0') === '1', fase: 'menu', jet: guardado.leer('jet', 'halcon'), nivel: guardado.leer('nivel', 'normal') };
 if (!JETS[estado.jet]) estado.jet = 'halcon';
 if (!NIVELES[estado.nivel]) estado.nivel = 'normal';
-let jugador = null, enemigos = [], balas = [], cohetes = [], bengalas = [], temblor = 0, reloj = 0;
+let jugador = null, enemigos = [], balas = [], cohetes = [], bengalas = [], caidos = [], temblor = 0, reloj = 0;
 
 function direccion(yaw, pitch, v = V()) { return v.set(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)); }
 function crearJet(tipo, pos, yaw, bando) {
@@ -296,11 +296,39 @@ function volar(j, izq, sube, velObjetivo, dt) {
   const l = j.malla.userData.llamas; l.scale.set(1, 1, (0.45 + j.turbo * 1.3) * azar(0.8, 1.15));
   // Estelas de vapor en virajes fuertes
   if (abs(j.gx) > 0.75) for (const s of [-1, 1]) for (const z of [3.5, 5.2]) particula(V(6.8 * s, 0, z).applyEuler(j.malla.rotation).add(j.pos), CERO, 0.5, 1.2, 1.8, 1, 0.97, 0.93, 0.25, 0);
-  if (j.vida < j.vidaMax * 0.4 && random() < dt * 40) particula(j.pos, disperso(8), 1.3, 5, 17, 0.17, 0.15, 0.15, 0.6, 0);
+  if (j.vida < j.vidaMax * 0.4 && random() < dt * 40) particula(j.pos, disperso(8), 1.3, 4, 15, 0.17, 0.15, 0.15, 0.6, 0);
 }
-function girarHacia(j, objetivo, vel, dt) {
-  const d = objetivo.clone().sub(j.pos).normalize();
-  volar(j, angulo(Math.atan2(-d.x, -d.z) - j.yaw) * 2.6, (Math.asin(limitar(d.y, -1, 1)) - j.pitch) * 2.6, vel, dt);
+// Vuelo realista de los cazas enemigos: para virar tienen que alabear y tirar de la palanca.
+// Las alas solo empujan hacia el techo del avión, con un límite de fuerza G y de alabeo.
+const _d = V(), _q = V(), _l = V(), _m4 = new THREE.Matrix4(), CIELO = V(0, 1, 0);
+function pilotar(e, meta, velObjetivo, dt, esfuerzo = 1) {
+  const gMax = e.tipo.giro * e.tipo.vel * esfuerzo * limitar(e.v / e.tipo.vel, 0.45, 1.1);
+  _d.copy(meta).sub(e.pos).normalize(); let ang = e.dir.angleTo(_d);
+  _q.copy(_d).addScaledVector(e.dir, -_d.dot(e.dir)); if (_q.lengthSq() < 1e-5) _q.copy(e.arriba); _q.normalize();
+  // Empuje que hace falta: girar hacia la meta y sostener el peso
+  _l.copy(_q).multiplyScalar(min(gMax, ang * e.v * 1.7)).addScaledVector(CIELO, GRAVEDAD); _l.addScaledVector(e.dir, -_l.dot(e.dir));
+  const pide = _l.length(); _l.normalize();
+  const seno = _a.copy(e.arriba).cross(_l).dot(e.dir), alabeo = Math.atan2(seno, e.arriba.dot(_l)), rAnt = e.rAlabeo;
+  e.rAlabeo += (limitar(alabeo * 3.2, -2.6, 2.6) - e.rAlabeo) * (1 - Math.exp(-7 * dt)); e.arriba.applyAxisAngle(e.dir, e.rAlabeo * dt);
+  // Solo tira fuerte cuando las alas ya apuntan hacia donde quiere ir
+  const g = limitar(pide * max(0, cos(alabeo)), 0, gMax + GRAVEDAD); e.g += (g - e.g) * (1 - Math.exp(-5 * dt));
+  e.dir.addScaledVector(e.arriba, e.g / e.v * dt).addScaledVector(CIELO, -GRAVEDAD / e.v * dt).normalize();
+  e.arriba.addScaledVector(e.dir, -e.arriba.dot(e.dir)).normalize();
+  // Energía: el viraje frena, subir frena y bajar acelera
+  e.v += ((velObjetivo - e.v) * 0.7 - e.dir.y * GRAVEDAD * 1.6 - (e.g / (e.tipo.giro * e.tipo.vel)) ** 2 * 16) * dt; e.v = limitar(e.v, 70, 270);
+  e.vel.copy(e.dir).multiplyScalar(e.v); e.pos.addScaledVector(e.vel, dt); if (e.pos.y > 1500) e.pos.y = 1500;
+  e.gx = e.g / gMax; ponerRumbo(e);
+  e.malla.userData.llamas.scale.set(1, 1, (0.45 + e.turbo * 1.3) * azar(0.8, 1.15));
+  if (e.g > gMax * 0.72) for (const s of [-1, 1]) for (const z of [3.5, 5.2]) particula(V(6.8 * s, 0, z).applyQuaternion(e.malla.quaternion).add(e.pos), CERO, 0.7, 1.2, 2, 1, 0.97, 0.93, 0.28, 0);
+  humear(e, dt);
+}
+function ponerRumbo(e) {
+  _q.copy(e.dir).cross(e.arriba).normalize(); _l.copy(e.dir).negate(); _m4.makeBasis(_q, e.arriba, _l); e.malla.quaternion.setFromRotationMatrix(_m4);
+}
+function humear(e, dt) {                                   // humo según el daño, y fuego cuando está casi perdido
+  const k = e.vida / e.vidaMax;
+  if (k < 0.6 && random() < dt * 45) particula(e.pos, disperso(8), 1.6, 3, 15, k < 0.3 ? 0.17 : 0.6, k < 0.3 ? 0.15 : 0.58, k < 0.3 ? 0.15 : 0.56, 0.55, 0);
+  if (k < 0.3 && random() < dt * 40) particula(e.pos, disperso(10), 0.35, 5, 2, 1, 0.55, 0.2, 0.7, 1);
 }
 
 const MAX_BALAS = 500;
@@ -309,34 +337,40 @@ mallaBalas.frustumCulled = false; escena.add(mallaBalas);
 const colorBala = [new THREE.Color(9, 6, 2), new THREE.Color(9, 1.6, 0.7)];
 for (let i = 0; i < MAX_BALAS; i++) mallaBalas.setColorAt(i, colorBala[0]);
 mallaBalas.count = 0;                                      // después de reservar los colores
-function disparar(origen, dir, bando, dano, error = 0) {
+function disparar(origen, dir, bando, dano, error = 0, trazadora = true) {
   if (balas.length >= MAX_BALAS) return;
   const d = dir.clone().add(disperso(error)).normalize();
-  balas.push({ pos: origen.clone().addScaledVector(d, 13), vel: d.multiplyScalar(VEL_BALA), vida: 1.25, bando, dano });
+  balas.push({ pos: origen.clone().addScaledVector(d, 13), vel: d.multiplyScalar(VEL_BALA), vida: 1.25, bando, dano, trazadora });
 }
-function anticipar(desde, obj) {                           // punto al que disparar para acertar
-  const t = desde.distanceTo(obj.pos) / VEL_BALA; return obj.pos.clone().addScaledVector(obj.vel, t);
+function anticipar(desde, obj) {                           // punto al que disparar: cuenta el avance del blanco y la caída de la bala
+  let t = desde.distanceTo(obj.pos) / VEL_BALA; t = _a.copy(obj.pos).addScaledVector(obj.vel, t).distanceTo(desde) / VEL_BALA;
+  const p = obj.pos.clone().addScaledVector(obj.vel, t); p.y += CAIDA_BALA * t * t / 2; return p;
 }
 const _a = V(), _b = V();
 function distSegmento(p, a, b) {                           // distancia de un punto a un segmento
   _a.copy(b).sub(a); const t = limitar(_b.copy(p).sub(a).dot(_a) / (_a.lengthSq() || 1), 0, 1); return _b.copy(a).addScaledVector(_a, t).distanceTo(p);
 }
 const matriz = new THREE.Object3D();
+function chispazo(pos, vel) {                              // impacto en el fuselaje: destello, chispas y trozos de chapa
+  particula(pos, vel, 0.16, 9, 4, 1, 0.8, 0.45, 1, 1);
+  for (let i = 0; i < 7; i++) particula(pos, vel.clone().multiplyScalar(0.7).add(disperso(90)), azar(0.2, 0.6), 0.9, 0.4, 1, 0.8, 0.45, 1, 2);
+  particula(pos, vel.clone().multiplyScalar(0.5), 0.6, 2, 7, 0.4, 0.38, 0.36, 0.5, 0);
+}
 function moverBalas(dt) {
   const antes = V();
   balas = balas.filter(b => {
-    antes.copy(b.pos); b.pos.addScaledVector(b.vel, dt); b.vida -= dt; if (b.vida <= 0) return false;
-    if (b.pos.y < suelo(b.pos.x, b.pos.z)) { particula(b.pos, V(0, 30, 0), 0.5, 5, 11, 0.95, 0.93, 0.88, 0.6, 0); return false; }
+    antes.copy(b.pos); b.vel.y -= CAIDA_BALA * dt; b.pos.addScaledVector(b.vel, dt); b.vida -= dt; if (b.vida <= 0) return false;
+    if (b.pos.y < suelo(b.pos.x, b.pos.z)) { particula(b.pos, V(0, 34, 0), 0.7, 3, 11, 0.95, 0.93, 0.88, 0.6, 0); return false; }
     if (b.bando) {
-      if (jugador.vivo && distSegmento(jugador.pos, antes, b.pos) < jugador.radio) { herirJugador(b.dano); return false; }
+      if (jugador.vivo && distSegmento(jugador.pos, antes, b.pos) < jugador.radio) { chispazo(b.pos, jugador.vel); herirJugador(b.dano); return false; }
     } else for (const e of enemigos) if (e.vivo && distSegmento(e.pos, antes, b.pos) < e.radio) {
-      estado.aciertos++; marcaImpacto = 0.15; sonido.impacto(); particula(b.pos, CERO, 0.2, 14, 5, 1, 0.75, 0.35, 1, 1); herirEnemigo(e, b.dano); return false;
+      estado.aciertos++; marcaImpacto = 0.15; sonido.impacto(); chispazo(b.pos, e.vel); herirEnemigo(e, b.dano * limitar(0.55 + b.vida * 0.55, 0.6, 1.15)); return false;
     }
     return true;
   });
   mallaBalas.count = balas.length;
   balas.forEach((b, i) => {
-    matriz.position.copy(b.pos); matriz.lookAt(_a.copy(b.pos).add(b.vel)); matriz.updateMatrix();
+    matriz.position.copy(b.pos); matriz.lookAt(_a.copy(b.pos).add(b.vel)); if (b.trazadora) matriz.scale.set(1, 1, 1.5); else matriz.scale.set(0.3, 0.3, 0.45); matriz.updateMatrix();
     mallaBalas.setMatrixAt(i, matriz.matrix); mallaBalas.setColorAt(i, colorBala[b.bando]);
   });
   mallaBalas.instanceMatrix.needsUpdate = mallaBalas.instanceColor.needsUpdate = true;
@@ -349,6 +383,7 @@ function proyectil(j, objetivo, bando, lado, op) {
 }
 let ladoArma = 1;
 function lanzarMisil() {
+  if (!estado.extras) return;
   if (estado.fase !== 'juego') return;
   if (estado.misiles <= 0) return mensaje('Sin misiles', 0.9);
   if (!estado.blanco || estado.fijado < 1) return mensaje('Apunta hasta fijar el blanco', 1.1);
@@ -357,6 +392,7 @@ function lanzarMisil() {
   proyectil(jugador, estado.blanco, 0, ladoArma, { vida: 7, giro: 2.1, vmax: 420, dano: 60, area: 20 });
 }
 function lanzarCohetes() {
+  if (!estado.extras) return;
   if (estado.fase !== 'juego') return;
   if (estado.cohetes <= 0) return mensaje('Sin cohetes', 0.9);
   if (estado.reCohete > 0) return;
@@ -364,6 +400,7 @@ function lanzarCohetes() {
   for (const l of [-1, 1]) if (estado.cohetes > 0) { estado.cohetes--; proyectil(jugador, null, 0, l, { vida: 3.2, giro: 0, vmax: 560, dano: 45, area: 34, cohete: true }); }
 }
 function lanzarBengalas() {
+  if (!estado.extras) return;
   if (estado.fase !== 'juego' || estado.reBengala > 0) return;
   if (estado.bengalas <= 0) return mensaje('Sin bengalas', 0.9);
   estado.bengalas--; estado.reBengala = 1;
@@ -406,13 +443,25 @@ function moverCohetes(dt) {
   });
 }
 function herirEnemigo(e, dano) {
-  e.vida -= dano; e.susto = azar(1.5, 2.8);
+  e.vida -= dano; if (!e.lancha) e.tocado = true;
   if (e.vida > 0 || !e.vivo) return;
-  e.vivo = false; e.vida = 0; explosion(e.pos, e.tipo.puntos > 400 || e.lancha ? 1.7 : 1.1); escena.remove(e.malla);
+  e.vivo = false; e.vida = 0; 
+  if (e.lancha || random() < 0.3) { explosion(e.pos, e.lancha ? 1.7 : 1.2); escena.remove(e.malla); }
+  else { explosion(e.pos, 0.4); caidos.push(Object.assign(e, { queda: azar(2.5, 6), giroC: azar(1.5, 5) * (random() < 0.5 ? -1 : 1) })); }   // cae ardiendo
   estado.racha = reloj - estado.ultimo < 6 ? estado.racha + 1 : 1; estado.ultimo = reloj; estado.derribos++;
   const p = Math.round(e.tipo.puntos * NIVELES[estado.nivel].puntos * estado.racha); estado.puntos += p;
   mensaje((e.lancha ? 'Lancha hundida' : e.tipo === ENEMIGOS.as ? 'As derribado' : 'Derribado') + ' +' + p + (estado.racha > 1 ? ' (racha x' + estado.racha + ')' : ''), 1.5);
   if (estado.blanco === e) { estado.blanco = null; estado.fijado = 0; }
+}
+function moverCaidos(dt) {
+  caidos = caidos.filter(e => {
+    e.queda -= dt; e.vel.y -= GRAVEDAD * 2.6 * dt; e.vel.multiplyScalar(Math.exp(-0.12 * dt)); e.pos.addScaledVector(e.vel, dt);
+    e.dir.lerp(_d.copy(e.vel).normalize(), min(1, dt * 1.5)).normalize(); e.arriba.applyAxisAngle(e.dir, e.giroC * dt); e.arriba.addScaledVector(e.dir, -e.arriba.dot(e.dir)).normalize(); ponerRumbo(e);
+    for (let i = 0; i < 4; i++) particula(_a.copy(e.pos).addScaledVector(e.vel, -dt * i / 4), disperso(9), azar(1.8, 3), 7, 22, 0.15, 0.13, 0.13, 0.65, 0);
+    particula(e.pos, disperso(12), 0.4, 9, 3, 1, 0.6, 0.22, 0.8, 1);
+    if (e.queda > 0 && e.pos.y > suelo(e.pos.x, e.pos.z) + 3) return true;
+    explosion(e.pos, 1.2); escena.remove(e.malla); return false;
+  });
 }
 function herirJugador(dano) {
   if (!jugador.vivo || estado.inmune > 0) return;
@@ -429,7 +478,7 @@ function crearEnemigo(tipo, i, total) {
   const l = hypot(pos.x, pos.z); if (l > ZONA) { pos.x *= ZONA / l; pos.z *= ZONA / l; }
   pos.y = max(suelo(pos.x, pos.z) + 200, azar(300, 600));
   const e = crearJet(tipo, pos, Math.atan2(-(jugador.pos.x - pos.x), -(jugador.pos.z - pos.z)), 1);
-  Object.assign(e, { susto: 0, huida: V(), reMisil: azar(5, 12), rafaga: 0, desvio: disperso(60) });
+  Object.assign(e, { arriba: V(0, 1, 0), rAlabeo: 0, g: GRAVEDAD, tactica: 'rondar', reloj: azar(0, 2), calma: 0, lado: random() < 0.5 ? -1 : 1, huida: V(), nivelVuelo: azar(-120, 220), reMisil: azar(5, 12), rafaga: 0 });
   if (tipo === ENEMIGOS.as) { e.vida = e.vidaMax = tipo.vida + estado.ola * 10; e.malla.scale.setScalar(1.25); e.radio = 17; }
   enemigos.push(e);
 }
@@ -438,7 +487,7 @@ function crearLancha() {
     const a = azar(0, 2 * PI), r = azar(500, 2300), x = sin(a) * r, z = cos(a) * r;
     if ([[0, 0], [130, 0], [-130, 0], [0, 130], [0, -130]].some(([i, j]) => suelo(x + i, z + j) > 0)) continue;
     const malla = modeloLancha(); malla.position.set(x, 0, z); malla.rotation.y = azar(0, 6); escena.add(malla);
-    enemigos.push({ lancha: true, bando: 1, tipo: { nombre: 'Lancha', puntos: 200 }, malla, pos: malla.position, vel: V(), vida: 110, vidaMax: 110, radio: 24, vivo: true, recarga: 0, rafaga: 0, fase: azar(0, 6) }); return;
+    enemigos.push({ lancha: true, bando: 1, tipo: { nombre: 'Lancha', puntos: 200 }, malla, pos: malla.position, vel: V(), vida: 80, vidaMax: 80, radio: 24, vivo: true, recarga: 0, rafaga: 0, fase: azar(0, 6) }); return;
   }
 }
 function pensarLancha(e, dt) {
@@ -447,50 +496,82 @@ function pensarLancha(e, dt) {
   if (!jugador.vivo || d > 950) return;
   if (e.recarga <= 0) {
     e.rafaga = e.rafaga > 0 ? e.rafaga - 1 : 7; e.recarga = e.rafaga > 0 ? 0.13 : azar(1.6, 2.8);
-    const boca = _b.copy(e.pos).setY(18).clone(); disparar(boca, anticipar(boca, jugador).sub(boca).normalize(), 1, 4, NIVELES[estado.nivel].punteria * 1.8);
+    const boca = _b.copy(e.pos).setY(18).clone(); disparar(boca, anticipar(boca, jugador).sub(boca).normalize(), 1, 3, NIVELES[estado.nivel].punteria * 2.6);
   }
 }
+/* Tácticas de los cazas:
+   rondar     vuelan en círculo amplio esperando turno (solo atacan unos pocos a la vez)
+   atacar     pasada de tiro: se alinean, disparan una ráfaga y rompen antes de acercarse demasiado
+   alejarse   siguen de largo y ganan distancia y velocidad; es el momento de perseguirlos
+   defender   si te tienen detrás: viraje cerrado, tijera, picado o subida */
+function cambiarTactica(e, t, dur) { e.tactica = t; e.reloj = dur; }
+function romper(e, hacia) {                                // sale de la pasada hacia un lado, sin quedarse encima del jugador
+  const lado = _q.copy(e.dir).cross(CIELO).normalize().multiplyScalar(_l.copy(e.dir).cross(CIELO).dot(hacia) > 0 ? -1 : 1);
+  e.huida.copy(e.dir).addScaledVector(lado, e.dir.dot(jugador.dir) > 0.3 ? azar(1.6, 2.6) : azar(0.4, 0.8)).setY(e.dir.y * 0.3 + azar(-0.2, 0.4)).normalize(); cambiarTactica(e, 'alejarse', azar(4.5, 7));
+}
 function pensarJet(e, dt) {
-  const n = NIVELES[estado.nivel], hacia = _a.copy(jugador.pos).sub(e.pos).clone(), d = hacia.length(); hacia.divideScalar(d || 1);
-  const frente = e.dir.dot(hacia); let meta, vel = e.tipo.vel;
-  e.recarga -= dt; e.reMisil -= dt; e.turbo = 0.2;
-  // El jugador lo tiene en la mira: a veces decide esquivar
-  if (e.susto <= 0 && d < 600 && jugador.dir.dot(hacia) < -0.97 && random() < dt * 0.6) e.susto = azar(1.2, 2.5);
-  if (d < 130 && e.susto <= 0) e.susto = azar(1.8, 3);
-  if (e.susto > 0) {
-    if (!e.huyendo) { e.huyendo = true; const a = e.yaw + azar(0.7, 1.7) * (random() < 0.5 ? -1 : 1); direccion(a, azar(-0.3, 0.5), e.huida); }
-    e.susto -= dt; e.turbo = 1; vel *= 1.15; meta = e.pos.clone().addScaledVector(e.huida, 500);
-  } else {
-    e.huyendo = false;
-    meta = jugador.vivo ? anticipar(e.pos, jugador) : V(0, 600, 0);
-    if (d > 700) { meta.add(e.desvio); vel *= 1.2; e.turbo = 0.7; }
-    if (d < 350) vel = min(vel, jugador.v * 0.95);
+  const n = NIVELES[estado.nivel], j = jugador, hacia = j.pos.clone().sub(e.pos), d = hacia.length() || 1; hacia.divideScalar(d);
+  const frente = e.dir.dot(hacia), enCola = j.vivo && d < 800 && -j.dir.dot(hacia) > 0.95 && frente < 0.3;
+  let meta = V(), vel = e.tipo.vel, esfuerzo = 0.75; e.turbo = 0.2; e.recarga -= dt; e.reMisil -= dt; e.reloj -= dt; e.calma -= dt;
+
+  // Se da cuenta de que lo persigues, antes si ya lo has tocado
+  if (enCola && e.tactica !== 'defender' && e.calma <= 0 && random() < dt * e.tipo.pericia * (e.tocado ? 2.2 : 1)) {
+    cambiarTactica(e, 'defender', azar(2.5, 4.2)); e.tocado = false; e.lado = random() < 0.5 ? -1 : 1; e.cambio = 1.3;
+    const alto = e.pos.y - suelo(e.pos.x, e.pos.z), o = ['viraje', 'viraje', 'tijera', 'subida']; if (alto > 380) o.push('picado', 'picado'); e.maniobra = o[floorAzar(o.length)];
   }
-  for (const o of enemigos) if (o !== e && !o.lancha && o.pos.distanceTo(e.pos) < 70) meta.add(e.pos.clone().sub(o.pos).multiplyScalar(3));
-  // Evita chocar con las montañas
-  const s = max(suelo(e.pos.x, e.pos.z), suelo(e.pos.x + e.vel.x, e.pos.z + e.vel.z), suelo(e.pos.x + e.vel.x * 2, e.pos.z + e.vel.z * 2));
-  if (e.pos.y < s + 90) meta.copy(e.pos).addScaledVector(e.dir, 200).setY(max(e.pos.y, s) + 260);
-  if (hypot(e.pos.x, e.pos.z) > ZONA + 500) meta.set(0, 500, 0);
-  girarHacia(e, meta, vel, dt);
-  e.pos.y = max(e.pos.y, suelo(e.pos.x, e.pos.z) + 15);
-  if (!jugador.vivo || estado.tregua > 0) return;
-  if (d < 750 && e.dir.angleTo(_b.copy(anticipar(e.pos, jugador)).sub(e.pos)) < 0.09 && e.recarga <= 0) {
-    e.rafaga = e.rafaga > 0 ? e.rafaga - 1 : 6; e.recarga = e.rafaga > 0 ? 0.11 : azar(0.9, 1.8);
-    disparar(e.pos, e.dir, 1, e.tipo === ENEMIGOS.as ? 5 : 4, n.punteria);
-    if (d < 500) sonido.soplo(0.06, 1500, 400, 0.12);
+  if (e.tactica === 'rondar') {
+    const a = Math.atan2(e.pos.x - j.pos.x, e.pos.z - j.pos.z) + e.lado * 0.55; meta.set(j.pos.x + sin(a) * 1050, limitar(j.pos.y + e.nivelVuelo, 220, 1100), j.pos.z + cos(a) * 1050); vel *= 0.95; esfuerzo = 0.5;
+    if (e.reloj <= 0) { if (j.vivo && enemigos.filter(o => o.tactica === 'atacar').length < n.atacantes) cambiarTactica(e, 'atacar', azar(9, 13)); else e.reloj = azar(0.5, 1.5); }
+  } else if (e.tactica === 'atacar') {
+    meta = anticipar(e.pos, j); esfuerzo = 0.85; if (d > 800) { vel *= 1.2; e.turbo = 0.8; } else if (e.dir.dot(j.dir) > 0.5) vel = min(vel, j.v * 1.05);
+    const cierre = -_a.copy(j.vel).sub(e.vel).dot(hacia);   // velocidad a la que se acercan
+    if (!j.vivo || d < (e.dir.dot(j.dir) > 0.3 ? 320 : 230) || (cierre > 0 && d / cierre < 1.1) || e.reloj <= 0 || (d < 500 && frente < 0.2)) romper(e, hacia);
+  } else if (e.tactica === 'alejarse') {
+    meta.copy(e.pos).addScaledVector(e.huida, 600); if (e.pos.y < 250) meta.y += 120; esfuerzo = d < 450 ? 0.95 : 0.6; if (d < 700) { vel *= 1.12; e.turbo = 0.7; }
+    if (e.reloj <= 0) cambiarTactica(e, 'rondar', azar(0.3, 2));
+  } else {                                                  // defender
+    esfuerzo = 1; e.turbo = 1; vel *= 1.05; e.cambio -= dt; if (e.maniobra === 'tijera' && e.cambio <= 0) { e.lado *= -1; e.cambio = azar(1.1, 1.7); }
+    const lado = _q.copy(e.dir).cross(CIELO).normalize().multiplyScalar(e.lado).clone(); meta.copy(e.pos).addScaledVector(e.dir, 90);
+    if (e.maniobra === 'subida') meta.addScaledVector(lado, 130).y += 190; else if (e.maniobra === 'picado') meta.addScaledVector(lado, 90).y -= 210; else meta.addScaledVector(lado, 260).y -= 12;
+    if (e.reloj <= 0) { e.calma = azar(3, 5) / e.tipo.pericia; e.huida.copy(e.dir).setY(limitar(e.dir.y, -0.2, 0.3)).normalize(); cambiarTactica(e, 'alejarse', azar(3, 5)); }
   }
+  // Nunca se te pega: si las trayectorias se van a cruzar muy cerca, se aparta. También evita a sus compañeros
+  for (const o of [j, ...enemigos]) {
+    if (o === e || o.lancha || !o.vivo) continue;
+    const rel = _q.copy(o.pos).sub(e.pos).clone(), rv = _l.copy(o.vel).sub(e.vel), t = limitar(-rel.dot(rv) / (rv.lengthSq() || 1), 0, 1.8), cerca = rel.addScaledVector(rv, t), margen = o === j ? 120 : 70;
+    if (cerca.length() < margen && o.pos.distanceTo(e.pos) < 420) { if (cerca.lengthSq() < 4) cerca.copy(e.arriba).negate(); meta.copy(e.pos).addScaledVector(e.dir, 120).addScaledVector(cerca.normalize(), -320); esfuerzo = 1; if (o === j && e.tactica === 'atacar') romper(e, hacia); }
+  }
+  // Evita las montañas y el mar mirando hacia delante, y no abandona la zona
+  let s = suelo(e.pos.x, e.pos.z), sube = false; for (const t of [0.7, 1.5, 2.5, 3.5]) { const h = suelo(e.pos.x + e.vel.x * t, e.pos.z + e.vel.z * t); s = max(s, h); if (e.pos.y + e.vel.y * t < h + 55) sube = true; }
+  if (hypot(e.pos.x, e.pos.z) > ZONA + 400) { meta.set(0, 500, 0); if (e.tactica !== 'atacar') e.huida.copy(meta).sub(e.pos).normalize(); }
+  if (sube) { meta.copy(e.pos).addScaledVector(_q.copy(e.dir).setY(0).normalize(), 200).setY(max(e.pos.y, s) + 260); esfuerzo = 1; }
+  pilotar(e, meta, vel, dt, esfuerzo);
+  const piso = suelo(e.pos.x, e.pos.z) + 15; if (e.pos.y < piso) { e.pos.y = piso; e.dir.y = max(e.dir.y, 0.25); e.dir.normalize(); }
+
+  if (!j.vivo || estado.tregua > 0) return;
+  // Cañón: ráfagas solo cuando la mira está sobre el punto de anticipación
+  const punto = anticipar(e.pos, j).sub(e.pos).normalize();
+  if (e.recarga <= 0) {
+    if (e.rafaga > 0 || (d < 700 && e.dir.angleTo(punto) < 0.05)) {
+      if (e.rafaga <= 0) e.rafaga = Math.round(azar(9, 16)); e.rafaga--; e.recarga = e.rafaga > 0 ? 0.055 : azar(0.8, 1.6);
+      const tiro = e.dir.angleTo(punto) < 0.05 ? punto : e.dir; disparar(e.pos, tiro, 1, e.tipo === ENEMIGOS.as ? 3 : 2.4, n.punteria, e.rafaga % 2 === 0);
+      particula(_a.copy(e.pos).addScaledVector(e.dir, 11), e.vel, 0.06, 5, 3, 1, 0.8, 0.45, 1, 1); if (d < 600) sonido.soplo(0.05, 1500, 400, 0.12);
+    }
+  }
+  if (!estado.extras) return;
   const enVuelo = cohetes.filter(m => m.bando).length, tope = estado.nivel === 'dificil' ? 3 : estado.ola > 4 ? 2 : 1;
   if (e.reMisil <= 0 && d > 350 && d < 1300 && frente > 0.96 && enVuelo < tope && (estado.ola > 1 || estado.nivel === 'dificil')) {
     e.reMisil = n.misil * azar(0.8, 1.5); proyectil(e, jugador, 1, 1, { vida: 7, giro: 1.05, vmax: 310, dano: 30, area: 16 });
   }
 }
+const floorAzar = k => Math.floor(random() * k);
 
 /* ---------- 9. Partida ---------- */
 function limpiar() {
   for (const e of enemigos) escena.remove(e.malla);
-  for (const m of cohetes) escena.remove(m.malla);
+  for (const m of [...cohetes, ...caidos]) escena.remove(m.malla);
   if (jugador) escena.remove(jugador.malla);
-  enemigos = []; balas = []; cohetes = []; bengalas = []; jugador = null; G.limpiarParticulas();
+  enemigos = []; balas = []; cohetes = []; bengalas = []; caidos = []; jugador = null; G.limpiarParticulas();
 }
 function empezar() {
   limpiar(); soltarTodo(); sonido.iniciar(); raton.activo = false;
@@ -527,7 +608,7 @@ function actualizarBlanco(dt) {
     b = elegibles().sort((x, y) => valor(x) - valor(y))[0] || null;
   }
   if (b !== estado.blanco) { estado.blanco = b; estado.fijado = 0; }
-  const puede = b && estado.misiles > 0 && ang(b) < 0.27 && b.pos.distanceTo(jugador.pos) < ALCANCE_FIJADO;
+  const puede = b && estado.extras && estado.misiles > 0 && ang(b) < 0.27 && b.pos.distanceTo(jugador.pos) < ALCANCE_FIJADO;
   estado.fijado = limitar(estado.fijado + (puede ? dt / 0.9 : -dt * 2), 0, 1);
 }
 let camYaw = 0, camPitch = 0, marcaImpacto = 0, camRoll = 0, tAlarma = 0;
@@ -539,7 +620,8 @@ function moverJugador(dt) {
   // Fuera de la zona el jet vuelve solo
   const lejos = hypot(j.pos.x, j.pos.z); estado.fuera = lejos > ZONA;
   if (lejos > ZONA + 350) { x = -limitar(angulo(Math.atan2(j.pos.x, j.pos.z) - j.yaw) * 2, -1, 1); }
-  volar(j, -x, y, j.tipo.vel * (turbo ? 1.65 : freno ? 0.6 : 1), dt);
+  // Subir y virar fuerte gasta velocidad; bajar la recupera
+  volar(j, -x, y, j.tipo.vel * (turbo ? 1.6 : freno ? 0.55 : 1) * (1 - 0.2 * sin(j.pitch) - 0.12 * abs(j.gx)), dt);
   const s = suelo(j.pos.x, j.pos.z), delante = suelo(j.pos.x + j.vel.x * 1.5, j.pos.z + j.vel.z * 1.5);
   estado.bajo = j.pos.y + j.vel.y * 1.5 < delante + 15;
   if (j.pos.y < s + 5) {                                    // choque: daño y rebote hacia arriba
@@ -549,10 +631,13 @@ function moverJugador(dt) {
   // Cañón, con calentamiento
   j.recarga -= dt; estado.calor = max(0, estado.calor - dt * 0.42); if (estado.calor < 0.3) estado.sobrecalor = false;
   if ((mandos.canon || teclas.has('Space')) && j.recarga <= 0 && !estado.sobrecalor) {
-    j.recarga = 0.07; estado.calor += 0.052; estado.disparos++; if (estado.calor >= 1) estado.sobrecalor = true;
-    let d = j.dir; const b = estado.blanco;                 // pequeña ayuda de puntería
-    if (b) { const a = anticipar(j.pos, b).sub(j.pos).normalize(); if (a.angleTo(j.dir) < 0.07) d = j.dir.clone().lerp(a, 0.75).normalize(); }
-    disparar(j.pos, d, 0, 5, 0.005); sonido.canon();
+    j.recarga = 0.045; estado.calor += 0.03; estado.disparos++; if (estado.calor >= 1) estado.sobrecalor = true;
+    let d = j.dir; const b = estado.blanco;                 // ligera ayuda: si estás casi en el punto, termina de alinear
+    if (b) { const a = anticipar(j.pos, b).sub(j.pos).normalize(); if (a.angleTo(j.dir) < 0.05) d = j.dir.clone().lerp(a, 0.7).normalize(); }
+    const lado = estado.disparos % 2 ? 1 : -1, boca = V(1.5 * lado, -0.2, -6).applyEuler(j.malla.rotation).add(j.pos);
+    disparar(boca, d, 0, 3.6 * j.tipo.canon, 0.006, estado.disparos % 3 === 0); sonido.canon();
+    particula(boca, j.vel, 0.05, 3.4, 2, 1, 0.8, 0.4, 1, 1); if (estado.disparos % 2) particula(boca, _a.copy(j.vel).multiplyScalar(0.6), 0.45, 1, 4.5, 0.75, 0.73, 0.7, 0.3, 0);
+    if (!calma) temblor = max(temblor, 0.07);
   }
   // Choque entre aviones
   for (const e of enemigos) if (e.vivo && e.pos.distanceTo(j.pos) < e.radio * 0.8 + 3 && estado.inmune <= 0) { herirJugador(30); estado.inmune = 1; herirEnemigo(e, 60); }
@@ -561,7 +646,7 @@ function actualizar(dt) {
   reloj += dt;
   if (estado.fase === 'juego') { moverJugador(dt); if (jugador.vivo) actualizarBlanco(dt); }
   for (const e of enemigos) if (e.vivo) (e.lancha ? pensarLancha : pensarJet)(e, dt);
-  moverBalas(dt); moverCohetes(dt); enemigos = enemigos.filter(e => e.vivo);
+  moverBalas(dt); moverCohetes(dt); moverCaidos(dt); enemigos = enemigos.filter(e => e.vivo);
   marcaImpacto = max(0, marcaImpacto - dt); estado.golpe = max(0, estado.golpe - dt * 2);
   if (estado.fase === 'juego' && !enemigos.length) { estado.siguiente -= dt; if (estado.siguiente <= 0) { nuevaOla(); estado.siguiente = 3; } }
   if (estado.fase === 'derribado' && (estado.espera -= dt) <= 0) terminar();
@@ -629,7 +714,7 @@ function dibujarHUD() {
       g2.strokeStyle = estado.fijado >= 1 ? ROJO : BLANCO; g2.lineWidth = 3; g2.beginPath(); g2.arc(p.x, p.y, t + 12, -PI / 2, -PI / 2 + estado.fijado * 2 * PI); g2.stroke();
       if (estado.fijado >= 1) texto('Fijado', p.x, p.y + t + 32, ROJO, 18);
     }
-    if (d < 1000) {                                        // dónde apuntar el cañón
+    if (d < 1100) {                                        // dónde apuntar el cañón
       const q = enPantalla(anticipar(j.pos, e));
       if (!q.fuera) { g2.strokeStyle = BLANCO; g2.lineWidth = 2; g2.setLineDash([3, 4]); g2.beginPath(); g2.moveTo(p.x, p.y); g2.lineTo(q.x, q.y); g2.stroke(); g2.setLineDash([]); g2.beginPath(); g2.arc(q.x, q.y, 7, 0, 7); g2.stroke(); }
     }
@@ -661,7 +746,7 @@ function opciones(grupo, attr, elegir) {
     const l = [...$(grupo).children], b = l[(l.indexOf(document.activeElement) + s + l.length) % l.length]; elegir(b.dataset[attr]); b.focus();
   });
 }
-$('jets').innerHTML = Object.entries(JETS).map(([k, j]) => `<button role="radio" data-j="${k}"><strong>${j.nombre}</strong><span>${j.texto}</span>${[['Velocidad', j.vel / 190], ['Giro', j.giro / 1.25], ['Blindaje', j.vida / 145], ['Misiles', j.misiles / 9]].map(([n, v]) => `<span class="dato">${n}<i><u style="width:${v * 100}%"></u></i></span>`).join('')}</button>`).join('');
+$('jets').innerHTML = Object.entries(JETS).map(([k, j]) => `<button role="radio" data-j="${k}"><strong>${j.nombre}</strong><span>${j.texto}</span>${[['Velocidad', j.vel / 190], ['Giro', j.giro / 1.25], ['Blindaje', j.vida / 145], ['Cañón', j.canon / 1.35]].map(([n, v]) => `<span class="dato">${n}<i><u style="width:${v * 100}%"></u></i></span>`).join('')}</button>`).join('');
 function elegirJet(k) { estado.jet = k; guardado.poner('jet', k); marcar('jets', 'j', k); mostrarJet(); }
 function elegirNivel(k) { estado.nivel = k; guardado.poner('nivel', k); marcar('niveles', 'n', k); }
 opciones('jets', 'j', elegirJet); opciones('niveles', 'n', elegirNivel); elegirJet(estado.jet); elegirNivel(estado.nivel);
@@ -671,6 +756,9 @@ const modoG = guardado.leer('graficos', 'auto'); $('graficos').value = ['auto', 
 $('graficos').addEventListener('change', e => { guardado.poner('graficos', e.target.value); G.calidad(e.target.value); });
 $('desenfoque').checked = guardado.leer('desenfoque', calma ? '0' : '1') === '1'; G.ajustes.desenfoque = $('desenfoque').checked;
 $('desenfoque').addEventListener('change', e => { guardado.poner('desenfoque', e.target.checked ? '1' : '0'); G.ajustes.desenfoque = e.target.checked; });
+function verExtras() { document.body.classList.toggle('solo-canon', !estado.extras); }
+$('extras').checked = estado.extras; verExtras();
+$('extras').addEventListener('change', e => { estado.extras = e.target.checked; guardado.poner('extras', estado.extras ? '1' : '0'); verExtras(); });
 const record = () => Number(guardado.leer('record', 0)) || 0;
 function verRecord() { $('record').textContent = record() ? 'Tu récord: ' + record().toLocaleString('es') : ''; }
 function ventana(titulo, datos, controles, si, no, alSi, alNo) {
