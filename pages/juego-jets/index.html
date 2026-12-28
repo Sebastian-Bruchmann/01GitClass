@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alas de acero</title>
-<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas a cañonazos, con misiles, cohetes y bengalas opcionales, en un mundo abierto con ciudades, rascacielos, ríos, montañas y mar, con física de vuelo y nubes volumétricas. Tiene vuelo libre sin enemigos. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
+<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Campaña de cinco misiones (interceptar bombarderos, escoltar, defender un puente, destruir una base, duelo con ases), modo de oleadas y vuelo libre. Se despega y aterriza en una base, con compañeros de escuadrón, hangar de mejoras, vista de cabina, noche, lluvia y tormenta, y daño por partes. Cañón y misiles, cohetes y bengalas opcionales, en un mundo abierto con ciudades, rascacielos, ríos, montañas y mar, con física de vuelo y nubes volumétricas. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -18,19 +18,22 @@
 <!-- Información durante el combate -->
 <div id="hud">
   <div class="arriba">
-    <div><span>Oleada</span><b id="h-ola">1</b></div>
+    <div><span id="h-que">Oleada</span><b id="h-ola">1</b></div>
     <div><span>Puntos</span><b id="h-puntos">0</b></div>
     <div><span>Enemigos</span><b id="h-enemigos">0</b></div>
   </div>
+  <div id="objetivo" role="status"></div>
   <div class="vuelo">
     <div class="barra"><span>Blindaje</span><i><u id="h-vida"></u></i></div>
     <div class="barra"><span>Turbo</span><i><u id="h-turbo"></u></i></div>
     <p><b id="h-vel">0</b> km/h</p>
     <p><b id="h-alt">0</b> m de alto</p>
     <p><b id="h-g">1</b> G</p>
+    <svg class="partes" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2 34 18V42H26V18Z"/><path id="p-alaI" d="M25 20V36L3 40V35Z"/><path id="p-alaD" d="M35 20V36L57 40V35Z"/><path id="p-cola" d="M25 43 14 54V57H24V46ZM35 43 46 54V57H36V46Z"/><path id="p-motor" d="M26 44H34V58H26Z"/></svg>
   </div>
   <div class="armas">
     <div class="barra" id="a-canon"><span>Cañón</span><i><u id="h-calor"></u></i></div>
+    <p id="a-balas">Balas <b id="h-balas">0</b></p>
     <p class="extra" id="a-misil">Misiles <b id="h-misiles">0</b></p>
     <p class="extra" id="a-cohete">Cohetes <b id="h-cohetes">0</b></p>
     <p class="extra" id="a-bengala">Bengalas <b id="h-bengalas">0</b></p>
@@ -43,12 +46,18 @@
 <div id="tactil">
   <div id="palanca"><i></i></div>
   <div class="botones">
-    <button data-t="turbo">Turbo</button>
+    <button data-t="freno" class="medio">Freno</button>
+    <button data-t="turbo" class="medio">Turbo</button>
     <button class="extra" data-t="bengala">Bengala</button>
     <button class="extra" data-t="cohete">Cohete</button>
     <button class="extra" data-t="misil">Misil</button>
     <button data-t="canon" class="grande">Fuego</button>
   </div>
+</div>
+<div id="ordenes">
+  <button data-t="vista">Vista</button>
+  <button data-t="seguir">Seguir</button>
+  <button data-t="orden">Orden</button>
 </div>
 <button id="b-pausa">Pausa</button>
 
@@ -56,34 +65,68 @@
 <main id="menu">
   <header>
     <h1>Alas de acero</h1>
-    <p>Combate a cañonazos sobre una ciudad en un mundo sin bordes.</p>
+    <p id="lema"></p>
   </header>
   <section class="panel">
     <div id="jets" role="radiogroup" aria-label="Elige tu jet"></div>
     <div class="fila">
-      <div id="niveles" role="radiogroup" aria-label="Dificultad">
-        <button role="radio" data-n="facil">Fácil</button>
-        <button role="radio" data-n="normal">Normal</button>
-        <button role="radio" data-n="dificil">Difícil</button>
-        <button role="radio" data-n="libre">Vuelo libre</button>
+      <div class="grupos">
+        <div id="modos" class="radios" role="radiogroup" aria-label="Modo de juego">
+          <button role="radio" data-m="mision">Misiones</button>
+          <button role="radio" data-m="oleadas">Oleadas</button>
+          <button role="radio" data-m="libre">Vuelo libre</button>
+        </div>
+        <div id="niveles" class="radios" role="radiogroup" aria-label="Dificultad">
+          <button role="radio" data-n="facil">Fácil</button>
+          <button role="radio" data-n="normal">Normal</button>
+          <button role="radio" data-n="dificil">Difícil</button>
+        </div>
       </div>
       <button id="b-volar" class="principal">Despegar</button>
     </div>
     <div class="fila menor">
+      <label id="c-mision">Misión <select id="mision"></select></label>
+      <label>Clima
+        <select id="clima"><option value="azar">Según la partida</option><option value="tarde">Tarde</option><option value="amanecer">Amanecer</option><option value="noche">Noche</option><option value="lluvia">Lluvia</option><option value="tormenta">Tormenta</option></select>
+      </label>
+      <button id="b-taller">Hangar</button>
+      <button id="b-opciones">Opciones</button>
+      <button id="b-ayuda" class="enlace">Ver controles</button>
+      <span id="cuenta"><b id="creditos"></b> <span id="record"></span></span>
+    </div>
+  </section>
+</main>
+
+<!-- Hangar: mejoras, jets y pintura -->
+<div id="taller" class="ventana" hidden>
+  <div class="caja" role="dialog" aria-modal="true" aria-labelledby="t-titulo">
+    <h2 id="t-titulo">Hangar</h2>
+    <p id="t-creditos"></p>
+    <p id="t-aviso" role="status"></p>
+    <div id="t-lista"></div>
+    <div class="fila"><button id="t-cerrar" class="principal cerrar">Listo</button></div>
+  </div>
+</div>
+
+<div id="opciones" class="ventana" hidden>
+  <div class="caja" role="dialog" aria-modal="true" aria-labelledby="o-titulo">
+    <h2 id="o-titulo">Opciones</h2>
+    <div class="menor columna">
+      <label><input type="checkbox" id="pista"> Despegar desde la pista</label>
+      <label><input type="checkbox" id="companeros"> Volar con dos compañeros</label>
       <label><input type="checkbox" id="extras"> Misiles y cohetes</label>
       <label><input type="checkbox" id="invertir"> Invertir subir y bajar</label>
       <label><input type="checkbox" id="desenfoque"> Desenfoque de movimiento</label>
       <label>Gráficos
         <select id="graficos"><option value="auto">Automáticos</option><option value="baja">Bajos</option><option value="media">Medios</option><option value="alta">Altos</option></select>
       </label>
-      <button id="b-ayuda" class="enlace">Ver controles</button>
-      <span id="record"></span>
     </div>
-  </section>
-</main>
+    <div class="fila"><button id="o-cerrar" class="principal cerrar">Listo</button></div>
+  </div>
+</div>
 
 <!-- Ventana: pausa, controles y fin de partida -->
-<div id="ventana" hidden>
+<div id="ventana" class="ventana" hidden>
   <div class="caja" role="dialog" aria-modal="true" aria-labelledby="v-titulo">
     <h2 id="v-titulo"></h2>
     <dl id="v-datos"></dl>
@@ -93,9 +136,13 @@
       <dt class="extra">Clic derecho o E</dt><dd class="extra">Misil guiado (espera a «Fijado»)</dd>
       <dt class="extra">R</dt><dd class="extra">Cohetes, ideales contra lanchas</dd>
       <dt class="extra">F</dt><dd class="extra">Bengalas para engañar misiles</dd>
-      <dt>Mayúsculas</dt><dd>Turbo</dd>
+      <dt>Mayúsculas</dt><dd>Turbo, y acelerar en la pista</dd>
       <dt>Q</dt><dd>Frenar</dd>
       <dt>T</dt><dd>Cambiar de blanco</dd>
+      <dt>X</dt><dd>Cámara que sigue al enemigo</dd>
+      <dt>V</dt><dd>Vista de cabina o exterior</dd>
+      <dt>C</dt><dd>Orden a los compañeros</dd>
+      <dt>G</dt><dd>Tren de aterrizaje (baja solo al alinearte con la pista)</dd>
       <dt>P o Esc</dt><dd>Pausa</dd>
       <dt>M</dt><dd>Silenciar</dd>
     </dl>

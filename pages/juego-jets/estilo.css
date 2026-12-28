@@ -40,26 +40,43 @@ body:not(.en-menu) #menu { display: none; }
 #menu h1 { font-size: clamp(42px, 7.5vw, 92px); }
 #menu header p { margin: 8px 0 0; font-size: 18px; font-weight: 600; max-width: 34ch; }
 .panel { background: var(--mar-hondo); padding: 20px clamp(16px, 4vw, 56px) 18px; margin-top: clamp(90px, calc(100vh - 560px), 48vh); }
-#jets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#jets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 #jets button {
-  height: auto; padding: 14px 16px; text-align: left; background: var(--mar);
+  height: auto; padding: 11px 13px; text-align: left; background: var(--mar);
   display: grid; gap: 5px; align-content: start; font-weight: 400; line-height: 1.3;
 }
 #jets button:hover { background: #115260; }
 #jets button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
 #jets strong { font: 400 24px/1.1 "Saira Stencil One", Impact, sans-serif; }
-#jets .dato { display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+#jets .cerrado { opacity: .72; }
+#jets .dato { display: grid; grid-template-columns: 68px 1fr; gap: 8px; align-items: center; font-size: 14px; }
 #jets .dato i { height: 6px; background: #7fa3a855; }
 #jets .dato u { display: block; height: 100%; background: currentColor; }
 .fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
-#niveles { display: flex; background: var(--mar); border-radius: 4px; }
-#niveles button { background: none; padding: 0 14px; }
-#niveles button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
+.grupos { display: flex; flex-wrap: wrap; gap: 10px; }
+.radios { display: flex; background: var(--mar); border-radius: 4px; }
+.radios button { background: none; padding: 0 14px; }
+.radios button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
 .menor { margin-top: 8px; font-size: 15px; justify-content: flex-start; gap: 6px 24px; }
 .menor label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+#mision { max-width: 176px; }
 .menor input { width: 20px; height: 20px; accent-color: var(--rojo); }
-#graficos { font: 600 16px/1 Saira, Arial, sans-serif; min-height: 44px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--mar); color: var(--blanco); }
-#record { margin-left: auto; }
+select { font: 600 16px/1 Saira, Arial, sans-serif; min-height: 44px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--mar); color: var(--blanco); }
+#cuenta { margin-left: auto; }
+.columna { display: grid; }
+.columna select, .ventana button:not(.principal) { background: var(--mar-hondo); }
+.oscuro #menu header { color: var(--blanco); text-shadow: 0 1px 8px #042027; }
+button:disabled { opacity: .6; cursor: default; }
+#taller p { margin: 6px 0 0; }
+#t-aviso { min-height: 24px; color: #ffc65c; }
+#t-lista { max-height: 53vh; overflow-y: auto; touch-action: pan-y; }
+#t-lista h3 { margin: 14px 0 4px; font-size: 18px; }
+#t-lista ul { list-style: none; margin: 0; padding: 0; }
+#t-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 4px 5px 0; }
+#t-lista li div { display: grid; }
+#t-lista span { font-size: 15px; }
+#t-lista li button { width: 172px; flex: none; padding: 0 8px; }
+.muestra { display: block; width: 64px; height: 14px; margin-top: 4px; }
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 4px #042027, 0 0 2px #042027; }
@@ -95,9 +112,12 @@ body:not(.en-menu) #menu { display: none; }
 .solo-canon .extra { display: none; }
 .solo-canon .botones { max-width: 152px; }
 .solo-canon .botones button { width: 152px; }
+.solo-canon .botones .medio { width: 72px; }
 
 /* ---------- Táctil ---------- */
-#tactil { display: none; }
+#tactil, #ordenes { display: none; }
+.con-tactil:not(.en-menu) #ordenes { display: grid; gap: 6px; position: fixed; right: 16px; top: 66px; }
+#ordenes button { background: #042027aa; padding: 0 10px; font-size: 14px; }
 .con-tactil #tactil { display: block; }
 #palanca { position: fixed; left: 20px; bottom: 24px; width: 140px; height: 140px; border-radius: 50%; background: #04202766; border: 2px solid #ffffff80; }
 #palanca i { position: absolute; left: 42px; top: 42px; width: 52px; height: 52px; border-radius: 50%; background: var(--blanco); }
@@ -109,7 +129,12 @@ body:not(.en-menu) #menu { display: none; }
 .con-tactil .vuelo b, .con-tactil .armas b { font-size: 18px; }
 
 /* ---------- Ventana ---------- */
-#ventana { position: fixed; inset: 0; display: grid; place-items: center; background: #06262ecc; padding: 16px; overflow: auto; touch-action: pan-y; }
+#objetivo { position: absolute; top: 86px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 60vw); text-align: center; font-weight: 600; background: #04202780; padding: 3px 12px; border-radius: 4px; }
+#objetivo:empty { display: none; }
+.partes { position: absolute; right: 12px; bottom: 14px; width: 62px; fill: var(--blanco); }
+.con-tactil .partes { display: none; }
+#a-balas.mal { background: none; color: #ff8a73; }
+.ventana { position: fixed; inset: 0; display: grid; place-items: center; background: #06262ecc; padding: 16px; overflow: auto; touch-action: pan-y; }
 .caja { width: min(560px, 100%); background: var(--mar); padding: 26px; }
 .caja h2 { font-size: 36px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 20px; margin: 18px 0 0; }
@@ -120,7 +145,12 @@ dd { margin: 0; text-align: right; }
 @media (max-width: 640px) {
   .arriba { left: 14px; padding: 5px 10px; transform: none; gap: 18px; text-align: left; }
   .arriba b { font-size: 22px; }
-  #jets { gap: 6px; }
+  #jets { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grupos { width: 100%; }
+  .radios { flex: 1 1 100%; }
+  .radios button { flex: 1; padding: 0 6px; }
+  #objetivo { top: 74px; left: 108px; right: 96px; width: auto; max-width: none; transform: none; font-size: 14px; line-height: 1.3; }
+  #cuenta { margin-left: 0; }
   #jets button { padding: 10px 8px; }
   #jets strong { font-size: 18px; }
   #jets .dato { grid-template-columns: 1fr; gap: 2px; font-size: 13px; }
@@ -131,12 +161,12 @@ dd { margin: 0; text-align: right; }
   .botones button { width: 68px; }
   .botones .grande { width: 144px; }
   .fila .principal { flex: 1 1 100%; order: -1; }
-  #niveles, #niveles button { flex: 1; }
-  #record { margin-left: 0; }
 }
 @media (max-height: 560px) {
   .panel { margin-top: 12vh; }
   .con-tactil .vuelo { bottom: auto; top: 80px; left: 16px; }
-  .con-tactil .armas { bottom: auto; top: 66px; }
+  .con-tactil .armas { bottom: 20px; right: 190px; }
+  .con-tactil:not(.en-menu) #ordenes { display: flex; top: auto; bottom: 20px; left: 176px; right: auto; }
+  .con-tactil #objetivo { max-width: 46vw; font-size: 14px; }
   .con-tactil #hud .vuelo p { display: none; }
 }
