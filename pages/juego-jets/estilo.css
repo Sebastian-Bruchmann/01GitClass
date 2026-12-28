@@ -1,0 +1,135 @@
+:root {
+  color-scheme: dark;
+  --mar: #0b3a44;
+  --mar-hondo: #06262e;
+  --blanco: #fff8ef;
+  --rojo: #ff4b2e;
+  --cielo: #9fe3df;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--mar); color: var(--blanco);
+  font: 16px/1.45 Saira, "Arial Narrow", Arial, sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#marcas { pointer-events: none; }
+h1, h2 { font-family: "Saira Stencil One", Impact, sans-serif; font-weight: 400; line-height: 1.05; margin: 0; }
+
+button {
+  font: 600 16px/1 Saira, Arial, sans-serif; color: var(--blanco);
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: 4px;
+  background: #ffffff26; cursor: pointer; touch-action: manipulation;
+}
+button:hover { background: #ffffff40; }
+:focus-visible { outline: 3px solid var(--blanco); outline-offset: 2px; }
+.principal { background: var(--rojo); color: #1c0500; font-size: 20px; font-weight: 700; padding: 0 34px; min-height: 52px; }
+.principal:hover { background: #ff6d55; }
+.enlace { background: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 4px; }
+
+/* ---------- Menú ---------- */
+#menu {
+  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
+  overflow-y: auto; touch-action: pan-y; pointer-events: none;
+}
+#menu > * { pointer-events: auto; }
+body:not(.en-menu) #menu { display: none; }
+#menu header { padding: clamp(20px, 5vh, 52px) clamp(16px, 4vw, 56px) 0; color: var(--mar-hondo); }
+#menu h1 { font-size: clamp(42px, 7.5vw, 92px); }
+#menu header p { margin: 8px 0 0; font-size: 18px; font-weight: 600; max-width: 34ch; }
+.panel { background: var(--mar-hondo); padding: 20px clamp(16px, 4vw, 56px) 18px; margin-top: clamp(90px, calc(100vh - 560px), 48vh); }
+#jets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#jets button {
+  height: auto; padding: 14px 16px; text-align: left; background: var(--mar);
+  display: grid; gap: 5px; align-content: start; font-weight: 400; line-height: 1.3;
+}
+#jets button:hover { background: #115260; }
+#jets button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
+#jets strong { font: 400 24px/1.1 "Saira Stencil One", Impact, sans-serif; }
+#jets .dato { display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+#jets .dato i { height: 6px; background: #7fa3a855; }
+#jets .dato u { display: block; height: 100%; background: currentColor; }
+.fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
+#niveles { display: flex; background: var(--mar); border-radius: 4px; }
+#niveles button { background: none; }
+#niveles button[aria-checked=true] { background: var(--blanco); color: var(--mar-hondo); }
+.menor { margin-top: 8px; font-size: 15px; justify-content: flex-start; gap: 6px 24px; }
+.menor label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.menor input { width: 20px; height: 20px; accent-color: var(--rojo); }
+#record { margin-left: auto; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 4px #042027, 0 0 2px #042027; }
+.en-menu #hud, .en-menu #tactil, .en-menu #b-pausa, .en-menu #marcas { display: none; }
+#hud p { margin: 0; }
+#hud b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.arriba { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 28px; text-align: center; background: #04202780; padding: 6px 16px 8px; border-radius: 4px; }
+.arriba span { display: block; font-size: 14px; }
+.arriba b { font-size: 28px; line-height: 1; }
+.vuelo, .armas { position: absolute; bottom: 20px; width: 222px; display: grid; gap: 4px; background: #04202780; padding: 10px 12px; border-radius: 4px; white-space: nowrap; }
+.vuelo { left: 24px; }
+.armas { right: 24px; text-align: right; }
+.vuelo b, .armas b { font-size: 24px; line-height: 1.1; }
+.barra { display: grid; gap: 3px; font-size: 15px; }
+.barra i { display: block; height: 9px; background: #04202799; }
+.barra u { display: block; height: 100%; width: 100%; background: var(--blanco); }
+.armas .barra u { margin-left: auto; }
+.barra .mal { background: var(--rojo); }
+.agotado { opacity: .5; }
+#alerta { position: absolute; top: 24%; left: 0; right: 0; text-align: center; }
+#alerta:not(:empty)::before { content: ""; }
+#alerta span { background: var(--rojo); color: #1c0500; font-weight: 700; font-size: 20px; padding: 6px 16px; text-shadow: none; }
+#mensaje {
+  position: absolute; top: 33%; left: 16px; right: 16px; text-align: center; opacity: 0; transition: opacity .3s;
+  font: 400 clamp(24px, 4vw, 44px)/1.1 "Saira Stencil One", Impact, sans-serif;
+}
+#mensaje.ver { opacity: 1; }
+#dano { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 140px 40px var(--rojo); }
+#b-pausa { position: fixed; top: 14px; right: 16px; background: #04202799; }
+
+/* ---------- Táctil ---------- */
+#tactil { display: none; }
+.con-tactil #tactil { display: block; }
+#palanca { position: fixed; left: 20px; bottom: 24px; width: 140px; height: 140px; border-radius: 50%; background: #04202766; border: 2px solid #ffffff80; }
+#palanca i { position: absolute; left: 42px; top: 42px; width: 52px; height: 52px; border-radius: 50%; background: var(--blanco); }
+.botones { position: fixed; right: 14px; bottom: 20px; width: 236px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.botones button { width: 72px; height: 56px; padding: 0; font-size: 14px; background: #042027aa; }
+.botones .grande { width: 152px; background: var(--rojo); color: #1c0500; font-size: 18px; }
+.con-tactil .vuelo { bottom: 180px; left: 14px; width: 150px; }
+.con-tactil .armas { bottom: 160px; right: 14px; width: 130px; }
+.con-tactil .vuelo b, .con-tactil .armas b { font-size: 18px; }
+
+/* ---------- Ventana ---------- */
+#ventana { position: fixed; inset: 0; display: grid; place-items: center; background: #06262ecc; padding: 16px; overflow: auto; touch-action: pan-y; }
+.caja { width: min(560px, 100%); background: var(--mar); padding: 26px; }
+.caja h2 { font-size: 36px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 20px; margin: 18px 0 0; }
+dt { font-weight: 600; }
+dd { margin: 0; text-align: right; }
+#v-datos dd { font-size: 20px; font-weight: 700; }
+
+@media (max-width: 640px) {
+  .arriba { left: 14px; padding: 5px 10px; transform: none; gap: 18px; text-align: left; }
+  .arriba b { font-size: 22px; }
+  #jets { gap: 6px; }
+  #jets button { padding: 10px 8px; }
+  #jets strong { font-size: 18px; }
+  #jets .dato { grid-template-columns: 1fr; gap: 2px; font-size: 13px; }
+  .panel { margin-top: 26vh; }
+  #palanca { left: 12px; width: 124px; height: 124px; }
+  #palanca i { left: 34px; top: 34px; }
+  .botones { width: 220px; right: 10px; }
+  .botones button { width: 68px; }
+  .botones .grande { width: 144px; }
+  .fila .principal { flex: 1 1 100%; order: -1; }
+  #niveles, #niveles button { flex: 1; }
+  #record { margin-left: 0; }
+}
+@media (max-height: 560px) {
+  .panel { margin-top: 12vh; }
+  .con-tactil .vuelo { bottom: auto; top: 80px; left: 16px; }
+  .con-tactil .armas { bottom: auto; top: 66px; }
+  .con-tactil #hud .vuelo p { display: none; }
+}

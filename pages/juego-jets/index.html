@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alas de acero</title>
+<meta name="claude:search" content="Juego 3D de combate aéreo entre jets militares, estilo arcade. Se elige uno de tres aviones y se pelea contra oleadas de cazas y lanchas con cañón, misiles guiados, cohetes y bengalas, sobre un archipiélago al atardecer. Dogfight, simulador de aviones, juego de aviones de guerra. Teclado, ratón o pantalla táctil.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="en-menu">
+
+<canvas id="mundo" aria-label="Combate aéreo en 3D"></canvas>
+<canvas id="marcas" aria-hidden="true"></canvas>
+<div id="dano" aria-hidden="true"></div>
+
+<!-- Información durante el combate -->
+<div id="hud">
+  <div class="arriba">
+    <div><span>Oleada</span><b id="h-ola">1</b></div>
+    <div><span>Puntos</span><b id="h-puntos">0</b></div>
+    <div><span>Enemigos</span><b id="h-enemigos">0</b></div>
+  </div>
+  <div class="vuelo">
+    <div class="barra"><span>Blindaje</span><i><u id="h-vida"></u></i></div>
+    <div class="barra"><span>Turbo</span><i><u id="h-turbo"></u></i></div>
+    <p><b id="h-vel">0</b> km/h</p>
+    <p><b id="h-alt">0</b> m de alto</p>
+  </div>
+  <div class="armas">
+    <div class="barra" id="a-canon"><span>Cañón</span><i><u id="h-calor"></u></i></div>
+    <p id="a-misil">Misiles <b id="h-misiles">0</b></p>
+    <p id="a-cohete">Cohetes <b id="h-cohetes">0</b></p>
+    <p id="a-bengala">Bengalas <b id="h-bengalas">0</b></p>
+  </div>
+  <div id="alerta" role="status"></div>
+  <div id="mensaje" role="status"></div>
+</div>
+
+<!-- Controles táctiles -->
+<div id="tactil">
+  <div id="palanca"><i></i></div>
+  <div class="botones">
+    <button data-t="turbo">Turbo</button>
+    <button data-t="bengala">Bengala</button>
+    <button data-t="cohete">Cohete</button>
+    <button data-t="misil">Misil</button>
+    <button data-t="canon" class="grande">Fuego</button>
+  </div>
+</div>
+<button id="b-pausa">Pausa</button>
+
+<!-- Menú principal -->
+<main id="menu">
+  <header>
+    <h1>Alas de acero</h1>
+    <p>Derriba cada oleada de cazas antes de que te derriben a ti.</p>
+  </header>
+  <section class="panel">
+    <div id="jets" role="radiogroup" aria-label="Elige tu jet"></div>
+    <div class="fila">
+      <div id="niveles" role="radiogroup" aria-label="Dificultad">
+        <button role="radio" data-n="facil">Fácil</button>
+        <button role="radio" data-n="normal">Normal</button>
+        <button role="radio" data-n="dificil">Difícil</button>
+      </div>
+      <button id="b-volar" class="principal">Despegar</button>
+    </div>
+    <div class="fila menor">
+      <label><input type="checkbox" id="invertir"> Invertir subir y bajar</label>
+      <button id="b-ayuda" class="enlace">Ver controles</button>
+      <span id="record"></span>
+    </div>
+  </section>
+</main>
+
+<!-- Ventana: pausa, controles y fin de partida -->
+<div id="ventana" hidden>
+  <div class="caja" role="dialog" aria-modal="true" aria-labelledby="v-titulo">
+    <h2 id="v-titulo"></h2>
+    <dl id="v-datos"></dl>
+    <dl id="v-controles">
+      <dt>Ratón, WASD o flechas</dt><dd>Dirigir el jet</dd>
+      <dt>Clic izquierdo o espacio</dt><dd>Cañón</dd>
+      <dt>Clic derecho o E</dt><dd>Misil guiado (espera a «Fijado»)</dd>
+      <dt>R</dt><dd>Cohetes, ideales contra lanchas</dd>
+      <dt>F</dt><dd>Bengalas para engañar misiles</dd>
+      <dt>Mayúsculas</dt><dd>Turbo</dd>
+      <dt>Q</dt><dd>Frenar</dd>
+      <dt>T</dt><dd>Cambiar de blanco</dd>
+      <dt>P o Esc</dt><dd>Pausa</dd>
+      <dt>M</dt><dd>Silenciar</dd>
+    </dl>
+    <div class="fila">
+      <button id="v-si" class="principal"></button>
+      <button id="v-no"></button>
+    </div>
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>
